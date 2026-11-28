@@ -247,9 +247,12 @@ automatizado contra Vinted (plan 028).
 ## Riesgos conocidos / pendientes
 
 - El flujo de reply detecta notificaciones en `/member/notifications`, filtra
-  `a sus favoritos`, abre pestañas y para si la conversación ya tiene mensajes o
-  el marcador `offer-current-price-label`; en las pendientes ofrece 2 € menos y
-  envía la plantilla solo con `--publish`.
+  `a sus favoritos` y abre pestañas. El barrido para solo tras dos conversaciones
+  consecutivas ya respondidas (mensajes o marcador `offer-current-price-label`);
+  una respondida suelta, un error o un precio ilegible reinician el conteo y se
+  sigue bajando por la lista. En las pendientes ofrece 2 € menos y envía la
+  plantilla solo con `--publish`. El listado hace scroll en 20 intentos como
+  máximo, con saltos de 180-320 px y pausas de 1,5-3,0 s y 2,0-4,0 s.
   Verificar la modal y el orden de acciones con `docs/checklist.md`.
 - La caption se lee del nombre del archivo con `pathlib.stem`; no se usan metadatos ni librerías externas.
 - El perfil de Firefox en `sessions/<Cuenta>/` se comprueba entre ejecuciones con

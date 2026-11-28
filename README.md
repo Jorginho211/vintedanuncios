@@ -173,9 +173,11 @@ inspecciona notificaciones en `/member/notifications`, recoge hasta 40 wrappers
 con “a sus favoritos” y abre cada una en pestaña secuencialmente. En cada
 conversación pendiente lee el precio anterior del placeholder de la modal,
 ofrece 2 € menos con coma decimal y envía `reply_added_favorites.txt` pulsando
-Enter. Al detectar `offer-current-price-label` no actúa y detiene el barrido de
-esa cuenta. Solo `--publish` realiza esas escrituras: los demás modos registran
-lo que harían.
+Enter. Al detectar `offer-current-price-label` o mensajes existentes no actúa,
+pero solo detiene el barrido de esa cuenta tras dos respondidas consecutivas:
+una respondida suelta, un error o un precio ilegible no cortan el recorrido.
+Solo `--publish` realiza esas escrituras: los demás modos registran lo que
+harían.
 
 ## Verificar una sesión
 

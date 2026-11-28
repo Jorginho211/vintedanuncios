@@ -71,11 +71,17 @@ Antes de dar por bueno un cambio:
      placeholder `XX,XX €` se convierte en `XX,XX` con 2 € menos (por ejemplo
      `24,95 €` → `22,95`), se pulsa `offer-submit-button` y el texto de
      `reply_added_favorites.txt` llega a `composer--input` y se envía con Enter.
+   - Confirmar que el listado avanza con scroll en pasos de 180-320 px, con
+     pausas de 1,5-3,0 s y 2,0-4,0 s, y que deja de bajar tras 3 intentos sin
+     notificaciones nuevas (20 intentos como máximo).
    - Confirmar que al detectar `offer-current-price-label` o mensajes ya
-     existentes (`conversation-message`) no se actúa y se detiene el barrido de
-     esa cuenta.
-   - Confirmar que un precio ilegible o ≤ 2 € se omite con error en el log y se
-     continúa con la siguiente notificación.
+     existentes (`conversation-message`) no se actúa. Una respondida suelta no
+     detiene el barrido: se comprueba la siguiente y, si está pendiente, se le
+     ofrece y se le envía la plantilla.
+   - Confirmar que el barrido se detiene solo al encontrar dos respondidas
+     consecutivas, sin abrir la notificación siguiente.
+   - Confirmar que un timeout, un precio ilegible o ≤ 2 € se registra con error
+     en el log, reinicia el conteo de respondidas y continúa con la siguiente.
    - Confirmar que sin `--publish` no se rellena ningún input ni se pulsa
      ningún botón de la modal o del composer.
    - Comprobar que los logs no contienen texto de compradores.

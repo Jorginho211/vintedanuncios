@@ -24,8 +24,9 @@ a favoritos. No se envía ningún mensaje en esta fase.
    `data-testid="inbox-notification-intersection-wrapper"` cuyo contenido contenga
    `a sus favoritos`.
 8. Flujo por notificación: abrir secuencialmente en pestaña nueva; si la conversación
-   ya está respondida (`data-testid="offer-current-price-label"`), detenerse. No
-   hacer ninguna acción sobre la notificación.
+   ya está respondida (`data-testid="offer-current-price-label"`), no hacer ninguna
+   acción. La decisión vigente (plan 030) exige dos respondidas consecutivas para
+   detener el barrido.
 
 ## No objetivos de esta fase
 
@@ -46,7 +47,8 @@ a favoritos. No se envía ningún mensaje en esta fase.
 - `run_reply` recorre cuentas de `Data/<Cuenta>`, sin plantilla.
 - `reply_favorites` pasa a scan; dry-run simula sin navegador.
 - `vinted_replier.py` navega a `/member/notifications`, hace scroll hasta 40
-  favoritos, abre pestañas secuencialmente, detecta marcador de respondida y para.
+  favoritos, abre pestañas secuencialmente, detecta marcador de respondida y
+  para tras dos consecutivas (decisión vigente del plan 030).
 - `runtime.py` y `DriverPort`/helpers mínimos para pestañas/handles, encapsulados.
 
 ### Fase 3 — Scheduler y CLI
@@ -64,8 +66,9 @@ a favoritos. No se envía ningún mensaje en esta fase.
 
 - `vinted reply --dry-run` recorre cuentas sin exigir plantilla ni abrir navegador.
 - El modo real navega a `/member/notifications`, recoge máximo 40 favoritos y
-  abre pestañas secuencialmente; para al detectar `offer-current-price-label`.
-  En esta fase no enviaba mensajes; el plan 028 añade la oferta y el mensaje.
+  abre pestañas secuencialmente; para tras dos respondidas consecutivas
+  (decisión vigente del plan 030). En esta fase no enviaba mensajes; el plan 028
+  añade la oferta y el mensaje.
 - El scheduler registra publicación y reply; el próximo reply se programa 30-60 min
   después de cada ejecución.
 - Dos comandos/jobs no pisan Selenium gracias al lock global.

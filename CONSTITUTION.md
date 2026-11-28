@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Herramienta **local** y de uso personal que, desde un árbol de carpetas, publica anuncios en Vinted. También revisa notificaciones de favoritos por cuenta (`vinted reply`): abre cada conversación pendiente, ofrece 2 € menos que el precio anterior y envía una plantilla. Esa escritura solo ocurre con `--publish` (planes 027 y 028).
+Herramienta **local** y de uso personal que, desde un árbol de carpetas, publica anuncios en Vinted. También revisa notificaciones de favoritos por cuenta (`vinted reply`): abre cada conversación pendiente, ofrece 2 € menos que el precio anterior y envía una plantilla. Esa escritura solo ocurre con `--publish` (planes 027 y 028). El barrido se detiene solo cuando dos notificaciones consecutivas ya están respondidas: una respondida suelta o un error no lo cortan (plan 030).
 
 No es un servicio multiusuario, no expone API y no se ejecuta en la nube.
 

@@ -68,5 +68,6 @@ ejecutará entre las 01:00 y las 08:00 de la zona horaria configurada
 - `ruff check .`, `ruff format .`, `mypy src tests` y `pytest` en verde: 189
   tests. Los tests del reply se adaptaron además a la decisión vigente de
   considerar respondida una conversación con mensajes (commits posteriores al
-  plan 028), que había dejado 5 tests fallidos preexistentes.
+  plan 028), que había dejado 5 tests fallidos preexistentes. El plan 030
+  precisa además el criterio de parada: dos respondidas consecutivas.
 - Sin `--publish`, sin E2E contra Vinted y sin cambios en `sessions/`.

@@ -14,7 +14,8 @@ respondida, ofrecer 2 € menos que el precio anterior y enviar la plantilla
 2. La oferta y el mensaje se ejecutan **en el momento de abrir** cada
    conversación, dentro del bucle secuencial de notificaciones.
 3. Se mantiene `offer-current-price-label` como marcador de «respondida». Al
-   detectarla no se actúa y se detiene el barrido de esa cuenta.
+   detectarla no se actúa; desde el plan 030 el barrido se detiene solo tras dos
+   respondidas consecutivas.
 4. El precio del placeholder (`XX,XX €`) se escribe como `XX,XX` (coma decimal,
    dos decimales, sin `€`) tras restar `2,00`, usando `Decimal`.
 5. La plantilla se exige en todos los modos reales; `--dry-run` sigue sin
@@ -60,7 +61,8 @@ respondida, ofrecer 2 € menos que el precio anterior y enviar la plantilla
 
 - `24,95 €` produce una oferta de `22,95`; un precio ≤ 2 € o ilegible se omite.
 - Solo `--publish` pulsa la oferta y envía el mensaje con Enter.
-- La primera conversación respondida detiene el barrido de esa cuenta.
+- Dos conversaciones respondidas consecutivas detienen el barrido de esa cuenta
+  (decisión vigente del plan 030).
 - Los errores por notificación se registran y no abortan las siguientes.
 - `ruff`, `mypy` y `pytest` en verde.
 
@@ -76,4 +78,6 @@ respondida, ofrecer 2 € menos que el precio anterior y enviar la plantilla
   oferta antes de comprobar el estado, se amplía el timeout de la comprobación y
   se considera respondida la conversación con mensajes existentes
   (`conversation-message`), además del marcador original. Los tests y la
-  documentación se adaptaron a esa decisión vigente.
+  documentación se adaptaron a esa decisión vigente. El plan 030 cambia además
+  el criterio de parada: una respondida suelta ya no detiene el barrido; hace
+  falta que dos consecutivas estén respondidas.
