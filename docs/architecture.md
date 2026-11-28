@@ -83,15 +83,16 @@ Si la caption no incluye marca, el publicador pone `Vintage Dressing` en el
 campo «Marca» (incluso si Vinted sugirió otra), pero no la añade al título:
 `Caption.brand` sigue siendo `None` y se usa la variante `default`.
 
-Talla: `width_cm` es el ancho plano (media vuelta) y `length_cm` el largo.
-`shared/sizes.py` aplica tablas deterministas con rangos `[mín, máx)` (plan 025):
-pantalones van de W23 a W38 (28,58–48,90 cm, `W × 1,27`) y dan `WXX | ESXX` con
-`ES = W + 10`. Tops usan una matriz vintage de 9 × 9 (ancho × largo) de `XXXS` a
-`XXXL`: el ancho fija la talla y un largo tres bandas o más más corto la baja una
-posición; `XXXS` y `XXXL` son abiertos en los extremos. Fuera de rango,
-`SizeError` se añade a `ScanResult.errors` y el anuncio no se publica.
-`Listing.size` guarda la talla calculada y el publicador elige la primera opción
-del desplegable que la contiene (`W32` o `ES42`); sin opción, error sin publicar.
+Talla: `width_cm` es el ancho plano (media vuelta); `length_cm` se acepta por
+compatibilidad pero no influye. `shared/sizes.py` aplica tablas deterministas
+con rangos `[mín, máx)` (plan 031): pantalones van de 31,5 a 51,5 cm y dan
+`WXX | ESXX` con la ES literal de cada fila (p. ej. `W23 | ES34`). Tops usan
+solo bandas de ancho de 4 cm (45–48 → XS, 49–52 → S, 53–56 → M, 57–60 → L,
+61–64 → XL, 65–68 → XXL; 48,5 es XS). Fuera de tabla se recorta al extremo
+(`W23 | ES34`/`W42 | ES52`; XS/XXL), sin añadir errores a `ScanResult`.
+`SizeError` queda para tipos de talla desconocidos. `Listing.size` guarda la
+talla calculada y el publicador elige la primera opción del desplegable que la
+contiene (`W32` o `ES42`); sin opción, error sin publicar.
 
 Descripción: contenido de `Data/description.txt` con `{{TALLA}}` sustituido por
 la talla calculada.

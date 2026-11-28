@@ -74,7 +74,16 @@ precio;medidas(ancho x largo);marca(opcional);modelo(opcional)
   el listado con scroll hasta encontrar una opción cuyo texto, normalizado en
   minúsculas, coincida; si no aparece, se informa del error sin publicar.
 - El formulario usa la categoría antes del primer punto (`Cortavientos.General` → `Cortavientos`).
-- Talla: `width_cm` es el ancho plano de la prenda (media vuelta) y `length_cm` el largo. La tabla `pants` va de W23 a W38 (28,58–48,90 cm de ancho plano, `W × 1,27`) y produce `WXX | ESXX` con `ES = W + 10`. La tabla `top` es vintage y usa una matriz ancho × largo de `XXXS` a `XXXL`: el ancho manda y un largo tres bandas o más más corto baja una talla; los extremos de `XXXS`/`XXXL` quedan abiertos. Solo `Pantalones Anchos` usa `pants`. Medidas fuera de tabla son error de escaneo. La misma talla se sustituye en `{{TALLA}}` y se busca en el campo «Talla» de Vinted: se elige la primera opción del DOM que contenga `WXX` o `ESXX`; si no existe, no se publica.
+- Talla: `width_cm` es el ancho plano de la prenda (media vuelta) y
+  `length_cm` se acepta por compatibilidad pero no influye. La tabla `pants`
+  usa 17 rangos `[mín, máx)` de 31,5–51,5 cm y devuelve `WXX | ESXX` con la ES
+  literal de cada fila (ya no `ES = W + 10`; p. ej. `W23 | ES34`).
+  La tabla `top` usa solo bandas de ancho: 45–48 → XS, 49–52 → S, 53–56 → M,
+  57–60 → L, 61–64 → XL y 65–68 → XXL, con máximo exclusivo (48,5 es XS).
+  Fuera de tabla se recorta al extremo (`W23 | ES34`/`W42 | ES52`; XS/XXL) sin
+  error de escaneo. Solo `Pantalones Anchos` usa `pants`. La misma talla se
+  sustituye en `{{TALLA}}` y se busca en el campo «Talla» de Vinted: se elige la
+  primera opción del DOM que contenga `WXX` o `ESXX`; si no existe, no se publica.
 - `Data/description.txt`: descripción común a todas las categorías. Si aparece `{{TALLA}}`, se sustituye por la talla calculada.
 - `Data/reply_added_favorites.txt`: texto que se envía a cada favorito pendiente.
   `vinted reply --dry-run` no lo exige; los modos reales sí.
