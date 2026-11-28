@@ -12,14 +12,16 @@ from vinted_anuncios.shared.sizes import (
 @pytest.mark.parametrize(
     ("width_cm", "expected"),
     [
-        (28.58, "W23 | ES33"),
-        (29.84, "W23 | ES33"),
-        (29.85, "W24 | ES34"),
-        (34.29, "W27 | ES37"),
-        (35.56, "W28 | ES38"),
-        (40.01, "W32 | ES42"),
-        (42.0, "W33 | ES43"),
-        (48.89, "W38 | ES48"),
+        (31.5, "W23 | ES34"),
+        (32.49, "W23 | ES34"),
+        (32.5, "W24 | ES34"),
+        (34.0, "W25 | ES36"),
+        (39.5, "W31 | ES42"),
+        (40.0, "W31 | ES42"),
+        (42.0, "W33 | ES44"),
+        (45.5, "W38 | ES48"),
+        (49.5, "W42 | ES52"),
+        (51.49, "W42 | ES52"),
     ],
 )
 def test_tabla_de_pantalones(width_cm: float, expected: str) -> None:
@@ -27,41 +29,55 @@ def test_tabla_de_pantalones(width_cm: float, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("width_cm", "length_cm", "expected"),
+    ("width_cm", "expected"),
     [
-        (34.0, 50.0, "XXXS"),
-        (36.99, 54.99, "XXXS"),
-        (37.0, 55.0, "XXS"),
-        (45.0, 70.0, "S"),
-        (47.0, 70.0, "M"),
-        (51.0, 70.0, "L"),
-        (45.0, 50.0, "XS"),
-        (60.0, 90.0, "XXXL"),
+        (20.0, "W23 | ES34"),
+        (31.49, "W23 | ES34"),
+        (51.5, "W42 | ES52"),
+        (60.0, "W42 | ES52"),
     ],
 )
-def test_matriz_de_ropa_superior(width_cm: float, length_cm: float, expected: str) -> None:
-    assert size_for("top", width_cm, length_cm) == expected
+def test_recorte_de_pantalon_fuera_de_tabla(width_cm: float, expected: str) -> None:
+    assert size_for("pants", width_cm) == expected
 
 
 @pytest.mark.parametrize(
-    ("kind", "width_cm", "length_cm"),
+    ("width_cm", "expected"),
     [
-        ("pants", 28.57, None),
-        ("pants", 48.90, None),
-        ("top", 33.99, 70.0),
-        ("top", 45.0, 49.99),
+        (45.0, "XS"),
+        (48.99, "XS"),
+        (49.0, "S"),
+        (52.5, "S"),
+        (53.0, "M"),
+        (56.5, "M"),
+        (57.0, "L"),
+        (60.5, "L"),
+        (61.0, "XL"),
+        (64.5, "XL"),
+        (65.0, "XXL"),
+        (68.5, "XXL"),
     ],
 )
-def test_medida_fuera_de_tabla_es_error(
-    kind: str, width_cm: float, length_cm: float | None
-) -> None:
-    with pytest.raises(SizeError, match="fuera de la tabla"):
-        size_for(kind, width_cm, length_cm)
+def test_bandas_de_ancho_de_ropa_superior(width_cm: float, expected: str) -> None:
+    assert size_for("top", width_cm, 70.0) == expected
 
 
-def test_top_sin_largo_es_error() -> None:
-    with pytest.raises(SizeError, match="Falta el largo"):
-        size_for("top", 45.0)
+@pytest.mark.parametrize(
+    ("width_cm", "expected"),
+    [
+        (20.0, "XS"),
+        (44.99, "XS"),
+        (69.0, "XXL"),
+        (80.0, "XXL"),
+    ],
+)
+def test_recorte_de_top_fuera_de_tabla(width_cm: float, expected: str) -> None:
+    assert size_for("top", width_cm, 70.0) == expected
+
+
+def test_top_ignora_el_largo() -> None:
+    assert size_for("top", 45.0) == "XS"
+    assert size_for("top", 60.0, 20.0) == "L"
 
 
 def test_tipo_de_talla_desconocido() -> None:

@@ -48,8 +48,8 @@ def test_scan_separa_categoria_de_config_y_de_formulario(tmp_path: Path) -> None
     assert listing.config_category == "Cortavientos.General"
     assert listing.form_category == "Cortavientos"
     assert listing.title == "Levis 501 Título Levis"
-    assert listing.size == "S"
-    assert listing.description == "Descripción común, talla S"
+    assert listing.size == "XS"
+    assert listing.description == "Descripción común, talla XS"
     assert listing.caption.model == "501"
     assert listing.caption.brand == "Levis"
     assert listing.caption.price == 25.0
@@ -148,15 +148,15 @@ def test_scan_calcula_talla_de_pantalon_y_resuelve_el_placeholder(tmp_path: Path
 
     assert result.errors == ()
     assert len(result.listings) == 1
-    assert result.listings[0].size == "W31 | ES41"
-    assert result.listings[0].description == "Talla: W31 | ES41"
+    assert result.listings[0].size == "W31 | ES42"
+    assert result.listings[0].description == "Talla: W31 | ES42"
 
 
-def test_scan_registra_error_si_la_medida_esta_fuera_de_tabla(tmp_path: Path) -> None:
-    folder = _prepare(tmp_path, image_name="25;80x30.JPG")
+def test_scan_recorta_talla_si_la_medida_esta_fuera_de_tabla(tmp_path: Path) -> None:
+    _prepare(tmp_path, image_name="25;80x30.JPG")
     result = _scan(tmp_path)
 
-    assert result.listings == ()
-    assert len(result.errors) == 1
-    assert str(folder) in result.errors[0]
-    assert "fuera de la tabla" in result.errors[0]
+    assert result.errors == ()
+    assert len(result.listings) == 1
+    assert result.listings[0].size == "XXL"
+    assert result.listings[0].description == "Descripción común, talla XXL"

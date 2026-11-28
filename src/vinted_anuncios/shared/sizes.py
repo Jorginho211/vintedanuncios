@@ -7,105 +7,70 @@ SizeKind = Literal["pants", "top"]
 
 SIZE_KINDS: frozenset[str] = frozenset({"pants", "top"})
 
-# Pantalones: (mínimo, máximo exclusivo, W), con ancho plano en centímetros.
-# Cada W equivale a 2,54 cm de cintura, es decir 1,27 cm de ancho plano.
-_PANTS_RANGES: tuple[tuple[float, float, int], ...] = (
-    (28.58, 29.85, 23),
-    (29.85, 31.12, 24),
-    (31.12, 32.39, 25),
-    (32.39, 33.66, 26),
-    (33.66, 34.93, 27),
-    (34.93, 36.20, 28),
-    (36.20, 37.47, 29),
-    (37.47, 38.74, 30),
-    (38.74, 40.01, 31),
-    (40.01, 41.28, 32),
-    (41.28, 42.55, 33),
-    (42.55, 43.82, 34),
-    (43.82, 45.09, 35),
-    (45.09, 46.36, 36),
-    (46.36, 48.90, 38),
+# Pantalones: (mínimo, máximo exclusivo, W, ES), con ancho plano en centímetros.
+# La ES se toma literalmente de la tabla acordada; no se deriva de la W.
+# Fuera de la tabla se recorta a la primera o a la última fila.
+_PANTS_RANGES: tuple[tuple[float, float, int, int], ...] = (
+    (31.5, 32.5, 23, 34),
+    (32.5, 33.5, 24, 34),
+    (33.5, 34.5, 25, 36),
+    (34.5, 35.5, 26, 36),
+    (35.5, 36.5, 27, 38),
+    (36.5, 37.5, 28, 38),
+    (37.5, 38.5, 29, 40),
+    (38.5, 39.5, 30, 40),
+    (39.5, 40.5, 31, 42),
+    (40.5, 41.5, 32, 42),
+    (41.5, 42.5, 33, 44),
+    (42.5, 43.5, 34, 44),
+    (43.5, 44.5, 35, 46),
+    (44.5, 45.5, 36, 46),
+    (45.5, 47.5, 38, 48),
+    (47.5, 49.5, 40, 50),
+    (49.5, 51.5, 42, 52),
 )
 
-# Tops vintage: bandas de ancho (pecho plano) y de largo (hombro a bajo).
-# Los extremos quedan abiertos porque las tallas vintage no son uniformes.
-_TOP_WIDTH_BANDS: tuple[tuple[float, float], ...] = (
-    (34.0, 37.0),
-    (37.0, 40.0),
-    (40.0, 43.0),
-    (43.0, 46.0),
-    (46.0, 49.0),
-    (49.0, 52.0),
-    (52.0, 55.0),
-    (55.0, 58.0),
-    (58.0, float("inf")),
-)
-_TOP_LENGTH_BANDS: tuple[tuple[float, float], ...] = (
-    (50.0, 55.0),
-    (55.0, 59.0),
-    (59.0, 63.0),
-    (63.0, 67.0),
-    (67.0, 71.0),
-    (71.0, 75.0),
-    (75.0, 79.0),
-    (79.0, 83.0),
-    (83.0, float("inf")),
-)
-
-# Matriz explícita: filas = banda de largo, columnas = banda de ancho.
-# El ancho manda; un largo tres bandas o más más corto baja una talla.
-_TOP_MATRIX: tuple[tuple[str, ...], ...] = (
-    ("XXXS", "XXS", "XS", "XS", "S", "M", "L", "XL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "S", "M", "L", "XL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "M", "L", "XL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "L", "XL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "XL", "XL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"),
-    ("XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"),
+# Tops: bandas de ancho (pecho plano) en centímetros, con máximo exclusivo.
+# Solo cuenta el ancho; el largo se acepta por compatibilidad pero se ignora.
+# Fuera de la tabla se recorta a XS o a XXL.
+_TOP_WIDTH_BANDS: tuple[tuple[float, float, str], ...] = (
+    (45.0, 49.0, "XS"),
+    (49.0, 53.0, "S"),
+    (53.0, 57.0, "M"),
+    (57.0, 61.0, "L"),
+    (61.0, 65.0, "XL"),
+    (65.0, 69.0, "XXL"),
 )
 
 _NON_ALNUM_RE = re.compile(r"[^\w]+", re.UNICODE)
 
 
 class SizeError(ValueError):
-    """La medida no permite calcular una talla con las tablas acordadas."""
-
-
-def _band_index(bands: tuple[tuple[float, float], ...], value: float, axis: str) -> int:
-    """Devuelve la banda que contiene la medida, con extremo máximo excluido."""
-    for index, (minimum, maximum) in enumerate(bands):
-        if minimum <= value < maximum:
-            return index
-    minimum = bands[0][0]
-    raise SizeError(
-        f"Medida {value:g} cm de {axis} fuera de la tabla de top (mínimo {minimum:g} cm)"
-    )
+    """El tipo de talla no es conocido."""
 
 
 def size_for(kind: str, width_cm: float, length_cm: float | None = None) -> str:
     """Devuelve la talla para una prenda medida en centímetros.
 
-    Los rangos son intervalos ``[mínimo, máximo)``; una medida fuera de la
-    tabla es un error y nunca se redondea al extremo más cercano. Los tops
-    necesitan también el largo porque usan una matriz ancho × largo.
+    Los rangos son intervalos ``[mínimo, máximo)``; fuera de tabla se recorta a
+    la talla extrema, sin redondear a la banda más cercana. El largo se acepta
+    por compatibilidad, pero las tablas actuales solo usan el ancho.
     """
     if kind == "pants":
-        for minimum, maximum, waist in _PANTS_RANGES:
+        for minimum, maximum, waist, eswait in _PANTS_RANGES:
             if minimum <= width_cm < maximum:
-                return f"W{waist} | ES{waist + 10}"
-        raise SizeError(
-            f"Medida {width_cm:g} cm fuera de la tabla de pants "
-            f"({_PANTS_RANGES[0][0]:g}–{_PANTS_RANGES[-1][1]:g} cm)"
-        )
+                return f"W{waist} | ES{eswait}"
+        extreme = _PANTS_RANGES[0] if width_cm < _PANTS_RANGES[0][0] else _PANTS_RANGES[-1]
+        return f"W{extreme[2]} | ES{extreme[3]}"
 
     if kind == "top":
-        if length_cm is None:
-            raise SizeError("Falta el largo para calcular la talla de top")
-        width_index = _band_index(_TOP_WIDTH_BANDS, width_cm, "ancho")
-        length_index = _band_index(_TOP_LENGTH_BANDS, length_cm, "largo")
-        return _TOP_MATRIX[length_index][width_index]
+        for minimum, maximum, label in _TOP_WIDTH_BANDS:
+            if minimum <= width_cm < maximum:
+                return label
+        extreme_band = (
+            _TOP_WIDTH_BANDS[0] if width_cm < _TOP_WIDTH_BANDS[0][0] else _TOP_WIDTH_BANDS[-1]
+        )
+        return extreme_band[2]
 
     raise SizeError(f"Tipo de talla desconocido: {kind!r}")
 
