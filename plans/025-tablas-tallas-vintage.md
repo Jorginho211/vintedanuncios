@@ -1,6 +1,10 @@
 # Plan 025 — Tablas de tallas vintage (W23–W38 y ancho × largo)
 
-**Estado:** implementado. Sustituye las tablas del plan 018.
+> **Nota:** las tablas de este plan quedaron sustituidas por el plan 031
+> (pantalones con ES explícita y tops calculados solo por ancho).
+
+**Estado:** implementado y sustituido por el plan 031. Sustituye a su vez las
+tablas del plan 018.
 
 ## Objetivo
 
