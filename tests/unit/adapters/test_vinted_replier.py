@@ -25,6 +25,7 @@ class Calls:
     sends: list[tuple[str, str]] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     closed: list[str] = field(default_factory=list)
+    scrolls: list[float] = field(default_factory=list)
 
 
 class FakeElement:
@@ -109,20 +110,34 @@ def _wrapper(notification_id: str) -> FakeElement:
     )
 
 
+def _current_id(calls: Calls) -> str:
+    if not calls.opened:
+        return ""
+    return calls.opened[-1].rsplit("/", 1)[-1]
+
+
 def _build(
     monkeypatch: pytest.MonkeyPatch,
     wrappers: Sequence[ElementPort],
     *,
     send: bool,
     placeholders: Sequence[str] | None = None,
-    replied: bool = False,
-    has_messages: bool = False,
-    fail_first_message: bool = False,
+    replied_ids: Sequence[str] = (),
+    message_ids: Sequence[str] = (),
+    fail_modal_ids: Sequence[str] = (),
+    fail_message_ids: Sequence[str] = (),
+    fail_close_ids: Sequence[str] = (),
+    scroll_moves: bool = False,
 ) -> tuple[VintedFavoriteReplier, FakeDriver, Calls]:
     driver = FakeDriver(wrappers)
     calls = Calls()
-    prices = list(placeholders or ["24,95 €"])
-    message_attempts = 0
+    prices = list(placeholders or ["24,95 €"] * len(wrappers))
+    replied = frozenset(replied_ids)
+    messages = frozenset(message_ids)
+    fail_modal = frozenset(fail_modal_ids)
+    fail_messages = frozenset(fail_message_ids)
+    fail_close = frozenset(fail_close_ids)
+    failed_messages: set[str] = set()
 
     class NoPacer:
         def pause(self) -> None:
@@ -134,28 +149,35 @@ def _build(
     def fake_wait_for_all(*_args: object) -> Sequence[ElementPort]:
         return wrappers
 
-    def fake_scroll(*_args: object, **_kwargs: object) -> bool:
-        return False
+    def fake_scroll(_driver: DriverPort, amount: float = 900) -> bool:
+        calls.scrolls.append(amount)
+        return scroll_moves
 
     def fake_open_tab(_driver: DriverPort, url: str) -> str:
         calls.opened.append(url)
         return "tab"
 
     def fake_close(_driver: DriverPort, main_handle: str) -> None:
+        current = _current_id(calls)
+        if current in fail_close:
+            raise WebDriverException("fallo al cerrar la pestaña")
         calls.closed.append(main_handle)
 
     def fake_wait_for(_driver: DriverPort, css: str, _timeout: float) -> ElementPort:
+        current = _current_id(calls)
         if css == selectors.SELECTOR_CONVERSATION_MESSAGES:
-            if has_messages:
+            if current in messages:
                 return FakeElement()
             raise TimeoutException("sin mensajes en la conversación")
         if css == selectors.SELECTOR_REPLIED_MARKER:
-            if replied:
+            if current in replied:
                 return FakeElement()
             raise TimeoutException("sin marcador de respondida")
         if css == selectors.SELECTOR_OFFER_PRICE_INPUT:
             # La modal se espera antes de comprobar si está respondida y después
             # al leer el precio: mismo placeholder para la misma conversación.
+            if current in fail_modal:
+                raise TimeoutException("la modal de oferta no apareció")
             index = max(len(calls.opened) - 1, 0)
             return FakeElement(attributes={"placeholder": prices[index]})
         raise AssertionError(f"Selector inesperado: {css}")
@@ -167,12 +189,11 @@ def _build(
         calls.clicks.append(css)
 
     def fake_send_keys(_driver: DriverPort, css: str, value: str, _timeout: float) -> None:
-        nonlocal message_attempts
+        current = _current_id(calls)
         calls.sends.append((css, value))
-        if value == TEMPLATE:
-            message_attempts += 1
-            if fail_first_message and message_attempts == 1:
-                raise WebDriverException("fallo al enviar el mensaje")
+        if value == TEMPLATE and current in fail_messages and current not in failed_messages:
+            failed_messages.add(current)
+            raise WebDriverException("fallo al enviar el mensaje")
 
     monkeypatch.setattr(replier_module, "wait_for_all", fake_wait_for_all)
     monkeypatch.setattr(replier_module, "scroll_window", fake_scroll)
@@ -224,22 +245,84 @@ def test_modos_real_sin_publicar_no_escriben(monkeypatch: pytest.MonkeyPatch) ->
     assert calls.sends == []
 
 
-def test_primera_respondida_detiene_el_barrido(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_una_respondida_suelta_no_detiene_el_barrido(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     replier, _driver, calls = _build(
         monkeypatch,
         [_wrapper("n1"), _wrapper("n2")],
         send=True,
-        replied=True,
+        replied_ids=["n1"],
     )
 
     result = replier.scan_favorites(TEMPLATE)
 
-    assert len(result.notifications) == 1
-    assert result.notifications[0].replied is True
+    assert [notice.replied for notice in result.notifications] == [True, False]
+    assert result.notifications[1].message_sent is True
+    assert result.stopped_reason == "no_more"
+    assert calls.opened == [
+        "https://www.vinted.es/messages/n1",
+        "https://www.vinted.es/messages/n2",
+    ]
+    assert calls.clicks == [selectors.SELECTOR_OFFER_SUBMIT]
+    assert result.errors == ()
+
+
+def test_dos_respondidas_consecutivas_detienen_el_barrido(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replier, _driver, calls = _build(
+        monkeypatch,
+        [_wrapper("n1"), _wrapper("n2"), _wrapper("n3")],
+        send=True,
+        replied_ids=["n1", "n2"],
+    )
+
+    result = replier.scan_favorites(TEMPLATE)
+
+    assert len(result.notifications) == 2
+    assert [notice.replied for notice in result.notifications] == [True, True]
     assert result.stopped_reason == "replied_found"
-    assert calls.opened == ["https://www.vinted.es/messages/n1"]
+    assert calls.opened == [
+        "https://www.vinted.es/messages/n1",
+        "https://www.vinted.es/messages/n2",
+    ]
     assert calls.clicks == []
     assert calls.sends == []
+
+
+def test_patron_respondida_pendiente_se_repite_hasta_el_ultimo_par(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wrappers = [_wrapper(f"n{index}") for index in range(1, 7)]
+    replier, _driver, calls = _build(
+        monkeypatch,
+        wrappers,
+        send=True,
+        replied_ids=["n1", "n3", "n5", "n6"],
+    )
+
+    result = replier.scan_favorites(TEMPLATE)
+
+    assert [notice.replied for notice in result.notifications] == [
+        True,
+        False,
+        True,
+        False,
+        True,
+        True,
+    ]
+    assert [notice.message_sent for notice in result.notifications] == [
+        False,
+        True,
+        False,
+        True,
+        False,
+        False,
+    ]
+    assert result.stopped_reason == "replied_found"
+    assert len(calls.opened) == 6
+    assert len(calls.clicks) == 2
 
 
 def test_conversacion_con_mensajes_se_considera_respondida(
@@ -247,18 +330,77 @@ def test_conversacion_con_mensajes_se_considera_respondida(
 ) -> None:
     replier, _driver, calls = _build(
         monkeypatch,
-        [_wrapper("n1")],
+        [_wrapper("n1"), _wrapper("n2")],
         send=True,
-        has_messages=True,
+        message_ids=["n1", "n2"],
     )
 
     result = replier.scan_favorites(TEMPLATE)
 
-    assert len(result.notifications) == 1
-    assert result.notifications[0].replied is True
+    assert len(result.notifications) == 2
+    assert [notice.replied for notice in result.notifications] == [True, True]
     assert result.stopped_reason == "replied_found"
     assert calls.clicks == []
     assert calls.sends == []
+
+
+def test_error_de_modal_reinicia_la_cadena(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replier, _driver, calls = _build(
+        monkeypatch,
+        [_wrapper(f"n{index}") for index in range(1, 6)],
+        send=True,
+        replied_ids=["n1", "n3", "n4"],
+        fail_modal_ids=["n2"],
+    )
+
+    result = replier.scan_favorites(TEMPLATE)
+
+    assert len(result.notifications) == 3
+    assert result.stopped_reason == "replied_found"
+    assert len(calls.opened) == 4
+    assert len(result.errors) == 1
+    assert "notificación n2" in result.errors[0]
+    assert "modal de oferta no apareció" in result.errors[0]
+
+
+def test_precio_invalido_reinicia_la_cadena(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replier, _driver, calls = _build(
+        monkeypatch,
+        [_wrapper(f"n{index}") for index in range(1, 4)],
+        send=True,
+        placeholders=["24,95 €", "abc", "24,95 €"],
+        replied_ids=["n1", "n3"],
+    )
+
+    result = replier.scan_favorites(TEMPLATE)
+
+    assert result.stopped_reason == "no_more"
+    assert len(calls.opened) == 3
+    assert len(result.errors) == 1
+    assert "notificación n2" in result.errors[0]
+
+
+def test_error_al_cerrar_pestaña_no_reinicia_la_cadena(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replier, _driver, calls = _build(
+        monkeypatch,
+        [_wrapper(f"n{index}") for index in range(1, 4)],
+        send=True,
+        replied_ids=["n1", "n2"],
+        fail_close_ids=["n1"],
+    )
+
+    result = replier.scan_favorites(TEMPLATE)
+
+    assert result.stopped_reason == "replied_found"
+    assert len(calls.opened) == 2
+    assert len(result.errors) == 1
+    assert "cerrar pestaña n1" in result.errors[0]
 
 
 def test_precio_invalido_se_omite_y_continua(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -288,7 +430,7 @@ def test_fallo_del_mensaje_no_detiene_la_siguiente(
         [_wrapper("n1"), _wrapper("n2")],
         send=True,
         placeholders=["24,95 €", "24,95 €"],
-        fail_first_message=True,
+        fail_message_ids=["n1"],
     )
 
     result = replier.scan_favorites(TEMPLATE)
@@ -298,3 +440,17 @@ def test_fallo_del_mensaje_no_detiene_la_siguiente(
     assert len(result.errors) == 1
     assert "fallo al responder" in result.errors[0]
     assert len(calls.clicks) == 2
+
+
+def test_scroll_se_detiene_tras_tres_intentos_sin_novedades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replier, _driver, calls = _build(monkeypatch, [_wrapper("n1")], send=False, scroll_moves=True)
+
+    replier.scan_favorites(TEMPLATE)
+
+    assert len(calls.scrolls) == 3
+    assert all(
+        replier_module.SCROLL_MIN_PX <= amount <= replier_module.SCROLL_MAX_PX
+        for amount in calls.scrolls
+    )

@@ -33,7 +33,11 @@ from .vinted_wait import (
 )
 
 MAX_FAVORITE_NOTIFICATIONS = 40
-MAX_SCROLL_ATTEMPTS = 12
+MAX_SCROLL_ATTEMPTS = 20
+SCROLL_MIN_PX = 180
+SCROLL_MAX_PX = 320
+STAGNANT_LIMIT = 3
+REPLIED_STREAK_TO_STOP = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,14 +130,16 @@ class VintedFavoriteReplier:
                 stagnant += 1
             else:
                 stagnant = 0
-            if stagnant >= 2:
+            if stagnant >= STAGNANT_LIMIT:
                 break
-            self._pause(0.8, 1.8)
-            if not scroll_window(driver, amount=float(random.randint(260, 520))):
+            self._pause(1.5, 3.0)
+            if not scroll_window(
+                driver, amount=float(random.randint(SCROLL_MIN_PX, SCROLL_MAX_PX))
+            ):
                 stagnant += 1
-                if stagnant >= 2:
+                if stagnant >= STAGNANT_LIMIT:
                     break
-            self._pause(1.2, 2.6)
+            self._pause(2.0, 4.0)
 
         return targets
 
@@ -209,6 +215,7 @@ class VintedFavoriteReplier:
         notifications: list[FavoriteNotification] = []
         errors: list[str] = []
         stopped_reason = "no_more"
+        consecutive_replied = 0
 
         try:
             driver.get(selectors.MEMBER_NOTIFICATIONS_URL)
@@ -254,12 +261,22 @@ class VintedFavoriteReplier:
                                 replied=True,
                             )
                         )
-                        stopped_reason = "replied_found"
+                        consecutive_replied += 1
+                        if consecutive_replied >= REPLIED_STREAK_TO_STOP:
+                            stopped_reason = "replied_found"
+                            self._logger.info(
+                                "Detectadas %s respondidas seguidas en %s; se detiene el barrido",
+                                consecutive_replied,
+                                target.notification_id,
+                            )
+                            break
                         self._logger.info(
-                            "Detectada conversación respondida en %s; se detiene el barrido",
+                            "Detectada respondida en %s (%s de %s); continúo el barrido",
                             target.notification_id,
+                            consecutive_replied,
+                            REPLIED_STREAK_TO_STOP,
                         )
-                        break
+                        continue
 
                     previous_price, offered_price, sent, error = self._offer_and_message(
                         target.notification_id, template
@@ -277,8 +294,10 @@ class VintedFavoriteReplier:
                             message_sent=sent,
                         )
                     )
+                    consecutive_replied = 0
                 except (NoSuchElementException, TimeoutException, WebDriverException) as exc:
                     errors.append(f"notificación {target.notification_id}: {exc}")
+                    consecutive_replied = 0
                 finally:
                     if tab_handle is not None:
                         try:
