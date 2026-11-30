@@ -26,7 +26,7 @@ x-app: &app
 
 services:
   selenium:
-    image: selenium/standalone-firefox:111.0.1-20261120
+    image: selenium/standalone-firefox:161.0-20261124
     container_name: selenium-firefox
     user: "1000:1000"
     shm_size: 1gb
