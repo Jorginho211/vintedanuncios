@@ -30,9 +30,8 @@ SELECTOR_CATEGORY_OPTION = (
 SELECTOR_BRAND = '[data-testid="brand-select-dropdown-input"]'
 SELECTOR_BRAND_SEARCH = "#brand-search-input"
 SELECTOR_BRAND_OPTION = '[data-testid="brand-select-dropdown-content"] [role="radio"][id^="brand-"]'
-# Validados contra el DOM real del formulario de CuentaA (planes 018 y 026).
-# Pantalones usan `...-input`; tops/cortavientos, `..._chips-input`.
-SELECTOR_SIZE = 'input[id="size"][data-testid^="category-size-single-grid"]'
+# El disparador es un botón Radix; las opciones siguen siendo radios/checkbox.
+SELECTOR_SIZE = '[data-testid^="category-size-single-grid"][id="size"]'
 SELECTOR_SIZE_CONTENT = '[data-testid^="category-size-single-grid"][data-testid$="-content"]'
 SELECTOR_SIZE_OPTION = (
     f'{SELECTOR_SIZE_CONTENT} [role="checkbox"], {SELECTOR_SIZE_CONTENT} [role="radio"]'

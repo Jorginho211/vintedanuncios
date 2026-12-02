@@ -96,7 +96,7 @@ def wait_for_page_ready(driver: DriverPort, timeout: float) -> None:
 
 
 def click_css(driver: DriverPort, css: str, timeout: float, *, clickable: bool = True) -> None:
-    """Busca y pulsa en un solo intento, repitiendo si el nodo queda obsoleto."""
+    """Busca y pulsa por JavaScript, repitiendo si el nodo queda obsoleto."""
 
     def attempt() -> None:
         element = (
@@ -105,6 +105,19 @@ def click_css(driver: DriverPort, css: str, timeout: float, *, clickable: bool =
             else wait_for(driver, css, timeout)
         )
         click_js(driver, element)
+
+    retry_on_stale(attempt)
+
+
+def click_css_native(driver: DriverPort, css: str, timeout: float) -> None:
+    """Pulsa con un clic real, necesario para los desplegables Radix de Vinted.
+
+    Los disparadores actuales son ``<button>`` y solo reaccionan a eventos de
+    puntero nativos: ``arguments[0].click()`` no los abre.
+    """
+
+    def attempt() -> None:
+        wait_for_clickable(driver, css, timeout).click()
 
     retry_on_stale(attempt)
 

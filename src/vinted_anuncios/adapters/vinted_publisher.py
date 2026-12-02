@@ -25,6 +25,7 @@ from . import selectors
 from .vinted_wait import (
     accept_alert,
     click_css,
+    click_css_native,
     click_js,
     click_xpath,
     fill,
@@ -179,10 +180,9 @@ class VintedListingPublisher:
         """Vinted suele sugerir la marca desde las fotos; solo la cambia si hace falta."""
         self._step(f"marca {brand!r}")
         current = retry_on_stale(
-            lambda: wait_for(
-                self._driver, selectors.SELECTOR_BRAND, self._settings.wait_seconds
-            ).get_attribute("value")
-            or ""
+            lambda: self._control_text(
+                wait_for(self._driver, selectors.SELECTOR_BRAND, self._settings.wait_seconds)
+            )
         )
         if self._normalized_brand(current) == self._normalized_brand(brand):
             self._logger.debug("Vinted ya sugirió la marca %s", current)
@@ -204,7 +204,7 @@ class VintedListingPublisher:
         driver = self._driver
         timeout = self._settings.wait_seconds
         wanted = self._normalized_brand(DEFAULT_BRAND)
-        click_css(driver, selectors.SELECTOR_BRAND, timeout)
+        click_css_native(driver, selectors.SELECTOR_BRAND, timeout)
         self._pace()
         for _ in range(MAX_BRAND_SCROLL_STEPS):
             options = retry_on_stale(
@@ -236,13 +236,15 @@ class VintedListingPublisher:
     def _choose_from_search(self, *, field: str, search: str, option: str, value: str) -> None:
         driver = self._driver
         timeout = self._settings.wait_seconds
-        click_css(driver, field, timeout)
+        click_css_native(driver, field, timeout)
         self._pace()
         fill(driver, search, value, timeout)
         self._pace()
         options = wait_for_all(driver, option, timeout)
         if not options:
             raise RuntimeError(f"Vinted no ofreció opciones para {value!r}")
+        # Las opciones son celdas Radix: el clic nativo a veces no puede
+        # desplazarlas a la vista, pero el clic JS sí las activa.
         click_css(driver, option, timeout, clickable=False)
         self._pace()
 
@@ -254,6 +256,17 @@ class VintedListingPublisher:
             return "<no legible>"
         return value if isinstance(value, str) else "<ausente>"
 
+    def _control_text(self, element: ElementPort) -> str:
+        """Lee el valor de un control Radix: ``value`` o el texto del botón."""
+        value = self._safe_attribute(element, "value")
+        if value not in ("<ausente>", "<no legible>", ""):
+            return value
+        try:
+            text = str(element.text or "").strip()
+        except (StaleElementReferenceException, WebDriverException):
+            return ""
+        return text
+
     def _option_label(self, option: ElementPort) -> str:
         """Vinted expone la etiqueta en `aria-label`; el texto es el respaldo."""
         label = self._safe_attribute(option, "aria-label")
@@ -263,7 +276,7 @@ class VintedListingPublisher:
 
     def _size_value(self) -> str:
         elements = self._driver.find_elements(By.CSS_SELECTOR, selectors.SELECTOR_SIZE)
-        return self._safe_attribute(elements[0], "value") if elements else "<ausente>"
+        return self._control_text(elements[0]) if elements else "<ausente>"
 
     def _describe_size_options(self) -> str:
         options = self._driver.find_elements(By.CSS_SELECTOR, selectors.SELECTOR_SIZE_OPTION_ANY)
@@ -322,7 +335,7 @@ class VintedListingPublisher:
         timeout = self._settings.wait_seconds
         self._step(f"talla {size!r}: abrir desplegable")
         try:
-            click_css(driver, selectors.SELECTOR_SIZE, timeout)
+            click_css_native(driver, selectors.SELECTOR_SIZE, timeout)
         except TimeoutException as exc:
             found = len(driver.find_elements(By.CSS_SELECTOR, selectors.SELECTOR_SIZE))
             raise RuntimeError(
@@ -360,7 +373,7 @@ class VintedListingPublisher:
         driver = self._driver
         timeout = self._settings.wait_seconds
         self._step("color: abrir desplegable")
-        click_css(driver, selectors.SELECTOR_COLOR, timeout)
+        click_css_native(driver, selectors.SELECTOR_COLOR, timeout)
         self._pace()
         xpath = selectors.XPATH_COLOR_SUGGESTION
         if not driver.find_elements(By.XPATH, xpath):
@@ -379,7 +392,7 @@ class VintedListingPublisher:
         driver = self._driver
         timeout = self._settings.wait_seconds
         self._step("estado: abrir desplegable")
-        click_css(driver, selectors.SELECTOR_CONDITION, timeout)
+        click_css_native(driver, selectors.SELECTOR_CONDITION, timeout)
         self._pace()
         self._step("estado: elegir Muy bueno")
         click_css(driver, selectors.SELECTOR_CONDITION_GOOD, timeout)
@@ -387,7 +400,9 @@ class VintedListingPublisher:
 
     def _choose_shipping(self) -> None:
         self._step("envío")
-        click_css(self._driver, selectors.SELECTOR_PACKAGE_SMALL, self._settings.wait_seconds)
+        click_css_native(
+            self._driver, selectors.SELECTOR_PACKAGE_SMALL, self._settings.wait_seconds
+        )
         self._pace()
 
     def _current_url(self) -> str:
@@ -416,11 +431,13 @@ class VintedListingPublisher:
             ("categoría", selectors.SELECTOR_CATEGORY),
             ("marca", selectors.SELECTOR_BRAND),
             ("talla", selectors.SELECTOR_SIZE),
+            ("color", selectors.SELECTOR_COLOR),
+            ("estado", selectors.SELECTOR_CONDITION),
         )
         parts: list[str] = []
         for name, css in fields:
             elements = self._driver.find_elements(By.CSS_SELECTOR, css)
-            value = self._safe_attribute(elements[0], "value") if elements else "<ausente>"
+            value = self._control_text(elements[0]) if elements else "<ausente>"
             parts.append(f"{name}={value!r}")
         parts.append(self._submit_button_state())
         parts.append(f"URL={self._current_url()}")

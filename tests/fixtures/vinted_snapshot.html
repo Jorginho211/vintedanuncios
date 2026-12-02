@@ -9,34 +9,48 @@
     <input id="title" />
     <textarea id="description"></textarea>
     <input id="price" />
-    <input data-testid="catalog-select-dropdown-input" />
+    <button id="category" data-testid="catalog-select-dropdown-input" aria-expanded="false">
+      <span data-testid="catalog-select-dropdown-input--value">Elige una categoría</span>
+    </button>
     <input id="catalog-search-input" />
     <div data-testid="catalog-select-dropdown-content">
-      <div role="radio" id="catalog-search-260-result"></div>
+      <div role="radio" id="catalog-search-260-result" aria-checked="false"></div>
     </div>
-    <input data-testid="brand-select-dropdown-input" />
+    <button id="brand" data-testid="brand-select-dropdown-input" aria-expanded="false">
+      <span data-testid="brand-select-dropdown-input--value">Selecciona una marca</span>
+    </button>
     <input id="brand-search-input" />
-    <input data-testid="category-size-single-grid-input" id="size" />
+    <button id="size" data-testid="category-size-single-grid-input" aria-expanded="false">
+      <span data-testid="category-size-single-grid-input--value">Selecciona una talla</span>
+    </button>
     <div data-testid="category-size-single-grid-content">
-      <div role="checkbox" aria-label="XXXL">XXXL</div>
-      <div role="radio" aria-label="W30 | ES40">W30 | ES40</div>
+      <div role="checkbox" aria-label="XXXL" aria-checked="false">XXXL</div>
+      <div role="radio" aria-label="W30 | ES40" aria-checked="false">W30 | ES40</div>
     </div>
     <input data-testid="category-size-single-grid_chips-input" id="size-chips" />
     <div data-testid="category-size-single-grid_chips-content">
-      <div role="checkbox" aria-label="XXXL">XXXL</div>
+      <div role="checkbox" aria-label="XXXL" aria-checked="false">XXXL</div>
     </div>
     <div data-testid="brand-select-dropdown-content">
-      <div role="radio" id="brand-10"></div>
+      <div role="radio" id="brand-10" aria-checked="false"></div>
     </div>
-    <input data-testid="color-select-dropdown-input" />
+    <button id="color" data-testid="color-select-dropdown-input" aria-expanded="false">
+      <span data-testid="color-select-dropdown-input--value">Selecciona hasta 2 colores</span>
+    </button>
     <div role="group" aria-labelledby="color-suggestions-label">
-      <div role="checkbox" id="suggested-color-26"></div>
+      <div role="checkbox" id="suggested-color-26" aria-checked="false"></div>
     </div>
     <div role="group" aria-labelledby="color-list-label">
-      <div role="checkbox" id="color-1"></div>
+      <div role="checkbox" id="color-1" aria-checked="false"></div>
     </div>
-    <input data-testid="category-condition-single-list-input" />
-    <div role="radio" id="condition-2">Muy bueno</div>
+    <button
+      id="condition"
+      data-testid="category-condition-single-list-input"
+      aria-expanded="false"
+    >
+      <span data-testid="category-condition-single-list-input--value">Selecciona un estado</span>
+    </button>
+    <div role="radio" id="condition-2" aria-checked="false">Muy bueno</div>
     <input id="package_type_selector_1" type="radio" />
     <div id="package-size-1" role="button" data-testid="1-package-size--cell">Pequeño</div>
     <button data-testid="upload-form-save-button">Subir</button>

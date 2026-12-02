@@ -5,7 +5,12 @@ from unittest.mock import MagicMock
 import pytest
 from selenium.common.exceptions import StaleElementReferenceException
 
-from vinted_anuncios.adapters.vinted_wait import retry_on_stale, scroll_next_page
+from vinted_anuncios.adapters import vinted_wait
+from vinted_anuncios.adapters.vinted_wait import (
+    click_css_native,
+    retry_on_stale,
+    scroll_next_page,
+)
 
 
 def test_reintenta_si_el_nodo_esta_obsoleto() -> None:
@@ -27,6 +32,17 @@ def test_agota_los_intentos_y_propaga_el_error() -> None:
 
     with pytest.raises(StaleElementReferenceException):
         retry_on_stale(action, attempts=2)
+
+
+def test_click_css_native_usa_el_clic_del_elemento(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    element = MagicMock()
+    monkeypatch.setattr(vinted_wait, "wait_for_clickable", lambda *_args, **_kwargs: element)
+
+    click_css_native(MagicMock(), "#disparador", 1)
+
+    element.click.assert_called_once_with()
 
 
 def test_el_scroll_busca_el_ancestro_con_desplazamiento() -> None:

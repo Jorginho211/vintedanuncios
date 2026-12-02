@@ -13,6 +13,12 @@ from vinted_anuncios.shared.models import Caption, Listing
 from vinted_anuncios.shared.settings import load_settings
 
 
+@pytest.fixture(autouse=True)
+def _sin_clic_nativo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Los tests no tienen navegador: neutraliza el clic real de los Radix."""
+    monkeypatch.setattr(vinted_publisher, "click_css_native", lambda *_args, **_kwargs: None)
+
+
 def _publisher(
     monkeypatch: pytest.MonkeyPatch, suggested: str
 ) -> tuple[VintedListingPublisher, list[dict[str, str]], list[str]]:
@@ -84,6 +90,55 @@ def test_conserva_la_sugerencia_de_la_marca_por_defecto_en_minusculas(
 
     assert calls == []
     assert scroll_calls == []
+
+
+def test_conserva_la_marca_sugerida_en_el_texto_del_boton(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    element = _fake_element({"value": None}, text="Vintage Dressing")
+    monkeypatch.setattr(vinted_publisher, "wait_for", lambda *_args, **_kwargs: element)
+    publisher = VintedListingPublisher(
+        MagicMock(), load_settings({}), logging.getLogger("test"), submit=False
+    )
+    calls: list[dict[str, str]] = []
+    monkeypatch.setattr(publisher, "_choose_from_search", lambda **kw: calls.append(kw))
+
+    publisher._ensure_brand(DEFAULT_BRAND)
+
+    assert calls == []
+
+
+def test_choose_from_search_pulsa_el_disparador_con_clic_nativo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    publisher = VintedListingPublisher(
+        MagicMock(), load_settings({}), logging.getLogger("test"), submit=False
+    )
+    native: list[str] = []
+    js: list[tuple[str, dict[str, object]]] = []
+    monkeypatch.setattr(
+        vinted_publisher,
+        "click_css_native",
+        lambda _driver, css, _timeout: native.append(css),
+    )
+    monkeypatch.setattr(vinted_publisher, "fill", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(vinted_publisher, "wait_for_all", lambda *_args, **_kwargs: [object()])
+    monkeypatch.setattr(
+        vinted_publisher,
+        "click_css",
+        lambda _driver, css, _timeout, **kwargs: js.append((css, kwargs)),
+    )
+    monkeypatch.setattr(publisher, "_pace", lambda: None)
+
+    publisher._choose_from_search(
+        field=selectors.SELECTOR_CATEGORY,
+        search=selectors.SELECTOR_CATEGORY_SEARCH,
+        option=selectors.SELECTOR_CATEGORY_OPTION,
+        value="Jerseis",
+    )
+
+    assert native == [selectors.SELECTOR_CATEGORY]
+    assert js == [(selectors.SELECTOR_CATEGORY_OPTION, {"clickable": False})]
 
 
 def test_selecciona_la_marca_por_defecto_tras_desplazar_el_listado(
