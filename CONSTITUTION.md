@@ -74,7 +74,8 @@ precio;medidas(ancho x largo);marca(opcional);modelo(opcional)
   el listado con scroll hasta encontrar una opción cuyo texto, normalizado en
   minúsculas, coincida; si no aparece, se informa del error sin publicar.
 - Los desplegables del formulario (categoría, marca, talla, color y estado) son
-  botones Radix: se abren con un clic nativo y sus opciones se activan por
+  botones Radix: se abren con un clic nativo centrado en la ventana y, si la
+  cabecera fija lo intercepta, con `Enter`; sus opciones se activan por
   JavaScript. La sugerencia de marca se lee del texto del botón, no de un
   `input` oculto.
 - El formulario usa la categoría antes del primer punto (`Cortavientos.General` → `Cortavientos`).

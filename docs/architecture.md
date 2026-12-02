@@ -141,9 +141,11 @@ Como Vinted puede re-renderizar un nodo durante esas pausas, los helpers de
 `adapters/vinted_wait.py` (`click_css`, `click_css_native`, `click_xpath`, `fill`
 y `send_keys_css`) localizan el elemento de nuevo si aparece
 `StaleElementReferenceException`. Los desplegables del formulario son botones
-Radix y solo se abren con un clic nativo (`click_css_native`); sus opciones,
-en cambio, se activan por JavaScript porque el clic nativo a veces no puede
-desplazarlas hasta la vista.
+Radix y solo se abren con un clic nativo (`click_css_native`); antes de pulsar se
+centran en la ventana para que la cabecera fija no los tape y, si aun así el clic
+queda interceptado, se activan con `Enter`. Sus opciones, en cambio, se activan
+por JavaScript porque el clic nativo a veces no puede desplazarlas hasta la
+vista.
 
 ## Decisiones
 
