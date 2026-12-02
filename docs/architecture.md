@@ -138,9 +138,12 @@ proyecto aún no está en producción y no se mantiene compatibilidad.
 no hay lógica de evasión de anti-bot. Con ambos valores a `0` no se duerme.
 
 Como Vinted puede re-renderizar un nodo durante esas pausas, los helpers de
-`adapters/vinted_wait.py` (`click_css`, `click_xpath`, `fill` y
-`send_keys_css`) localizan el elemento de nuevo si aparece
-`StaleElementReferenceException`.
+`adapters/vinted_wait.py` (`click_css`, `click_css_native`, `click_xpath`, `fill`
+y `send_keys_css`) localizan el elemento de nuevo si aparece
+`StaleElementReferenceException`. Los desplegables del formulario son botones
+Radix y solo se abren con un clic nativo (`click_css_native`); sus opciones,
+en cambio, se activan por JavaScript porque el clic nativo a veces no puede
+desplazarlas hasta la vista.
 
 ## Decisiones
 
@@ -220,12 +223,12 @@ Validados con volcados de HTML de CuentaA (`/tmp/opencode/vinted_*.html`, plan 0
 | «Vender ahora» | `a[href="/items/new"]` |
 | Fotos | `[data-testid="add-photos-input"]` (varios archivos separados por salto de línea) |
 | Título / descripción / precio | `#title`, `#description`, `#price` |
-| Categoría | `[data-testid="catalog-select-dropdown-input"]` + `#catalog-search-input`, primera opción |
-| Marca | Se conserva la sugerencia de Vinted solo si coincide; si no, `[data-testid="brand-select-dropdown-input"]` + `#brand-search-input`, primera opción. Sin marca en la caption se abre el desplegable y se recorren las opciones `[data-testid="brand-select-dropdown-content"] [role="radio"][id^="brand-"]` con scroll por JavaScript hasta encontrar `Vintage Dressing` (texto normalizado en minúsculas); el buscador no la ofrece |
-| Color | `[data-testid="color-select-dropdown-input"]`; primera sugerencia o primer color de la lista |
-| Estado | `#condition-2` («Muy bueno») |
-| Talla | `input#size` con `data-testid^="category-size-single-grid"` (pantalones terminan en `-input`; tops y cortavientos en `_chips-input`) + contenido terminado en `-content`, opciones `[role="checkbox"]` o `[role="radio"]`; se lee `aria-label` antes que el texto y se verifica con `aria-checked` o el valor del campo tras elegir |
-| Envío | `[data-testid="1-package-size--cell"]` («Pequeño»); el radio `#package_type_selector_1` está oculto |
+| Categoría | `[data-testid="catalog-select-dropdown-input"]` (botón) + `#catalog-search-input`, primera opción |
+| Marca | Se conserva la sugerencia de Vinted solo si coincide con el texto del botón; si no, `[data-testid="brand-select-dropdown-input"]` + `#brand-search-input`, primera opción. Sin marca en la caption se abre el desplegable y se recorren las opciones `[data-testid="brand-select-dropdown-content"] [role="radio"][id^="brand-"]` con scroll por JavaScript hasta encontrar `Vintage Dressing` (texto normalizado en minúsculas); el buscador no la ofrece |
+| Color | `[data-testid="color-select-dropdown-input"]` (botón); primera sugerencia o primer color de la lista |
+| Estado | `[data-testid="category-condition-single-list-input"]` (botón) y `#condition-2` («Muy bueno») |
+| Talla | Botón `#size` con `data-testid^="category-size-single-grid"` (pantalones terminan en `-input`; tops y cortavientos en `_chips-input`) + contenido terminado en `-content`, opciones `[role="checkbox"]` o `[role="radio"]`; se lee `aria-label` antes que el texto y se verifica con el texto del botón o `aria-checked` tras elegir |
+| Envío | `[data-testid="1-package-size--cell"]` («Pequeño», `role="button"`); el radio `#package_type_selector_1` está oculto |
 | Subir | `[data-testid="upload-form-save-button"]` |
 | Error de subida | `[data-testid="item-upload-critical-error-dialog"]` |
 
