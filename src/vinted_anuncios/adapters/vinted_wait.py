@@ -5,11 +5,13 @@ from collections.abc import Callable, Sequence
 from typing import TypeVar, cast
 
 from selenium.common.exceptions import (
+    ElementClickInterceptedException,
     NoAlertPresentException,
     StaleElementReferenceException,
     TimeoutException,
 )
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -113,11 +115,21 @@ def click_css_native(driver: DriverPort, css: str, timeout: float) -> None:
     """Pulsa con un clic real, necesario para los desplegables Radix de Vinted.
 
     Los disparadores actuales son ``<button>`` y solo reaccionan a eventos de
-    puntero nativos: ``arguments[0].click()`` no los abre.
+    puntero nativos: ``arguments[0].click()`` no los abre. Antes de pulsar se
+    centra el control para que la cabecera fija de Vinted no lo tape; si aun así
+    intercepta el clic, se activa con ``Enter`` como haría el teclado.
     """
 
     def attempt() -> None:
-        wait_for_clickable(driver, css, timeout).click()
+        element = wait_for_clickable(driver, css, timeout)
+        cast(WebDriver, driver).execute_script(
+            "arguments[0].scrollIntoView({block: 'center', inline: 'nearest'})", element
+        )
+        element = wait_for_clickable(driver, css, timeout)
+        try:
+            element.click()
+        except ElementClickInterceptedException:
+            element.send_keys(Keys.ENTER)
 
     retry_on_stale(attempt)
 
