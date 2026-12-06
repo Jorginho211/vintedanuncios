@@ -46,14 +46,6 @@ SELECTOR_PACKAGE_SMALL = '[data-testid="1-package-size--cell"]'
 SELECTOR_SUBMIT = '[data-testid="upload-form-save-button"]'
 SELECTOR_UNSAVED_DIALOG = ".ReactModal__Overlay"
 
-# Los grupos de color se identifican por su etiqueta, no por testids internos.
-XPATH_COLOR_SUGGESTION = (
-    "//div[@role='group' and @aria-labelledby='color-suggestions-label']"
-    "//div[@role='checkbox'][1]"
-)
-XPATH_COLOR_FIRST = (
-    "//div[@role='group' and @aria-labelledby='color-list-label']" "//div[@role='checkbox'][1]"
-)
 XPATH_DISCARD_CHANGES = (
     "//button[contains(normalize-space(.),'Descartar') "
     "or contains(normalize-space(.),'No guardar') "

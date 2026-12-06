@@ -135,7 +135,7 @@ def click_css_native(driver: DriverPort, css: str, timeout: float) -> None:
 
 
 def click_xpath(driver: DriverPort, xpath: str, timeout: float) -> None:
-    """Igual que `click_css` para los grupos de color y el diálogo de descarte."""
+    """Igual que `click_css` para el diálogo de descarte."""
 
     def attempt() -> None:
         element = _wait(driver, timeout).until(EC.presence_of_element_located((By.XPATH, xpath)))

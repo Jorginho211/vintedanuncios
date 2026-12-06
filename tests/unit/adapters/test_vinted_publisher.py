@@ -217,7 +217,6 @@ def test_el_campo_marca_usa_el_fallback_solo_si_falta_la_marca(
         "_fill_text",
         "_choose_category",
         "_choose_size",
-        "_choose_color",
         "_choose_condition",
         "_choose_shipping",
         "_leave_form",
@@ -230,6 +229,44 @@ def test_el_campo_marca_usa_el_fallback_solo_si_falta_la_marca(
 
     assert result.ok
     assert brands == [expected]
+
+
+def test_publicar_no_selecciona_color(monkeypatch: pytest.MonkeyPatch) -> None:
+    publisher = VintedListingPublisher(
+        MagicMock(), load_settings({}), logging.getLogger("test"), submit=False
+    )
+    steps: list[str] = []
+
+    def record(name: str) -> object:
+        return lambda *_args, **_kwargs: steps.append(name)
+
+    for name in (
+        "_open_form",
+        "_upload_photos",
+        "_fill_text",
+        "_choose_category",
+        "_ensure_brand",
+        "_choose_size",
+        "_choose_condition",
+        "_choose_shipping",
+        "_leave_form",
+    ):
+        monkeypatch.setattr(publisher, name, record(name))
+
+    result = publisher.publish(_listing(None))
+
+    assert result.ok
+    assert steps == [
+        "_open_form",
+        "_upload_photos",
+        "_fill_text",
+        "_choose_category",
+        "_ensure_brand",
+        "_choose_size",
+        "_choose_condition",
+        "_choose_shipping",
+        "_leave_form",
+    ]
 
 
 def test_elige_la_primera_opcion_de_talla_presente_en_el_dom(
@@ -456,7 +493,6 @@ def test_check_submit_no_pulsa_subir_y_registra_el_estado(
         "_choose_category",
         "_ensure_brand",
         "_choose_size",
-        "_choose_color",
         "_choose_condition",
         "_choose_shipping",
         "_leave_form",

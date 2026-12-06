@@ -11,7 +11,6 @@ from selenium.common.exceptions import (
     UnexpectedAlertPresentException,
     WebDriverException,
 )
-from selenium.webdriver import Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support.ui import WebDriverWait
@@ -80,7 +79,6 @@ class VintedListingPublisher:
             self._choose_category(listing.form_category)
             self._ensure_brand(listing.caption.brand or DEFAULT_BRAND)
             self._choose_size(listing.size)
-            self._choose_color()
             self._choose_condition()
             self._choose_shipping()
             if self._submit:
@@ -367,25 +365,6 @@ class VintedListingPublisher:
             )
 
         retry_on_stale(attempt)
-
-    def _choose_color(self) -> None:
-        self._step("color")
-        driver = self._driver
-        timeout = self._settings.wait_seconds
-        self._step("color: abrir desplegable")
-        click_css_native(driver, selectors.SELECTOR_COLOR, timeout)
-        self._pace()
-        xpath = selectors.XPATH_COLOR_SUGGESTION
-        if not driver.find_elements(By.XPATH, xpath):
-            self._logger.debug("Vinted no sugirió color; se toma el primero de la lista")
-            xpath = selectors.XPATH_COLOR_FIRST
-        if not driver.find_elements(By.XPATH, xpath):
-            raise RuntimeError("Vinted no ofreció colores")
-        self._step("color: elegir opción")
-        click_xpath(driver, xpath, timeout)
-        self._pace()
-        send_keys_css(driver, "body", Keys.ESCAPE, timeout)
-        self._pace()
 
     def _choose_condition(self) -> None:
         self._step("estado")
