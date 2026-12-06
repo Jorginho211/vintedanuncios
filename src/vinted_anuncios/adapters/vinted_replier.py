@@ -249,7 +249,9 @@ class VintedFavoriteReplier:
                         )
                     self._pause(1.2, 2.8)
 
-                    # Esperar a que salga la modal del precio antes de determinar si esta cargado
+                    # Abrir la modal de oferta (antes se abría manualmente).
+                    click_css(self._driver, selectors.SELECTOR_MAKE_OFFER_BUTTON, timeout)
+                    self._pace()
                     wait_for(self._driver, selectors.SELECTOR_OFFER_PRICE_INPUT, timeout)
 
                     if self._is_replied(timeout):

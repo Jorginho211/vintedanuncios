@@ -176,8 +176,6 @@ def _build(
         if css == selectors.SELECTOR_OFFER_PRICE_INPUT:
             # La modal se espera antes de comprobar si está respondida y después
             # al leer el precio: mismo placeholder para la misma conversación.
-            if current in fail_modal:
-                raise TimeoutException("la modal de oferta no apareció")
             index = max(len(calls.opened) - 1, 0)
             return FakeElement(attributes={"placeholder": prices[index]})
         raise AssertionError(f"Selector inesperado: {css}")
@@ -186,6 +184,9 @@ def _build(
         calls.fills.append((css, value))
 
     def fake_click(_driver: DriverPort, css: str, _timeout: float) -> None:
+        current = _current_id(calls)
+        if css == selectors.SELECTOR_MAKE_OFFER_BUTTON and current in fail_modal:
+            raise TimeoutException("la modal de oferta no apareció")
         calls.clicks.append(css)
 
     def fake_send_keys(_driver: DriverPort, css: str, value: str, _timeout: float) -> None:
@@ -223,7 +224,10 @@ def test_responde_favorito_pendiente_con_la_oferta_y_el_mensaje(
     assert notice.offered_price == "22,95"
     assert notice.message_sent is True
     assert calls.fills == [(selectors.SELECTOR_OFFER_PRICE_INPUT, "22,95")]
-    assert calls.clicks == [selectors.SELECTOR_OFFER_SUBMIT]
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+    ]
     assert calls.sends == [
         (selectors.SELECTOR_COMPOSER_INPUT, TEMPLATE),
         (selectors.SELECTOR_COMPOSER_INPUT, Keys.ENTER),
@@ -241,7 +245,8 @@ def test_modos_real_sin_publicar_no_escriben(monkeypatch: pytest.MonkeyPatch) ->
     assert result.notifications[0].offered_price == "22,95"
     assert result.notifications[0].message_sent is False
     assert calls.fills == []
-    assert calls.clicks == []
+    # Se abre la modal para leer el precio, pero no se envía nada.
+    assert calls.clicks == [selectors.SELECTOR_MAKE_OFFER_BUTTON]
     assert calls.sends == []
 
 
@@ -264,7 +269,11 @@ def test_una_respondida_suelta_no_detiene_el_barrido(
         "https://www.vinted.es/messages/n1",
         "https://www.vinted.es/messages/n2",
     ]
-    assert calls.clicks == [selectors.SELECTOR_OFFER_SUBMIT]
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+    ]
     assert result.errors == ()
 
 
@@ -287,7 +296,11 @@ def test_dos_respondidas_consecutivas_detienen_el_barrido(
         "https://www.vinted.es/messages/n1",
         "https://www.vinted.es/messages/n2",
     ]
-    assert calls.clicks == []
+    # Se abre la modal para detectar estado; no se envía oferta ni mensaje.
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+    ]
     assert calls.sends == []
 
 
@@ -322,7 +335,17 @@ def test_patron_respondida_pendiente_se_repite_hasta_el_ultimo_par(
     ]
     assert result.stopped_reason == "replied_found"
     assert len(calls.opened) == 6
-    assert len(calls.clicks) == 2
+    # Todas abren modal; solo las pendientes envían oferta.
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+    ]
 
 
 def test_conversacion_con_mensajes_se_considera_respondida(
@@ -340,7 +363,11 @@ def test_conversacion_con_mensajes_se_considera_respondida(
     assert len(result.notifications) == 2
     assert [notice.replied for notice in result.notifications] == [True, True]
     assert result.stopped_reason == "replied_found"
-    assert calls.clicks == []
+    # Se abre la modal para detectar estado; no se envía oferta ni mensaje.
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+    ]
     assert calls.sends == []
 
 
@@ -363,6 +390,12 @@ def test_error_de_modal_reinicia_la_cadena(
     assert len(result.errors) == 1
     assert "notificación n2" in result.errors[0]
     assert "modal de oferta no apareció" in result.errors[0]
+    # n2 falla al pulsar "Hacer oferta"; n1/n3/n4 sí abren la modal.
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+    ]
 
 
 def test_precio_invalido_reinicia_la_cadena(
@@ -439,7 +472,13 @@ def test_fallo_del_mensaje_no_detiene_la_siguiente(
     assert result.notifications[1].message_sent is True
     assert len(result.errors) == 1
     assert "fallo al responder" in result.errors[0]
-    assert len(calls.clicks) == 2
+    # make-offer + submit por cada conversación.
+    assert calls.clicks == [
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+        selectors.SELECTOR_MAKE_OFFER_BUTTON,
+        selectors.SELECTOR_OFFER_SUBMIT,
+    ]
 
 
 def test_scroll_se_detiene_tras_tres_intentos_sin_novedades(
