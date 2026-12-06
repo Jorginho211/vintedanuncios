@@ -120,8 +120,9 @@ docker compose up -d
 poetry run vinted --simulate-send
 ```
 
-Este modo rellena fotos, título, descripción, precio, categoría, marca, color,
-estado y envío; vuelve atrás descartando los cambios y borra únicamente las
+Este modo rellena fotos, título, descripción, precio, categoría, marca, talla,
+estado y envío; el color lo deduce Vinted de las fotos. Vuelve atrás
+descartando los cambios y borra únicamente las
 carpetas `Data/<Cuenta>/<Categoría>/<Anuncio>/`. Conserva las carpetas de cuenta
 y de categoría. Los barridos ya no revisan favoritos; `vinted reply
 --simulate-send` solo inspecciona y registra lo que haría, sin escribir en Vinted.

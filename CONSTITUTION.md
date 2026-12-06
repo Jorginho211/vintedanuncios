@@ -73,11 +73,14 @@ precio;medidas(ancho x largo);marca(opcional);modelo(opcional)
   El buscador de Vinted no ofrece esa marca: se abre el desplegable y se recorre
   el listado con scroll hasta encontrar una opción cuyo texto, normalizado en
   minúsculas, coincida; si no aparece, se informa del error sin publicar.
-- Los desplegables del formulario (categoría, marca, talla, color y estado) son
+- Los desplegables del formulario (categoría, marca, talla y estado) son
   botones Radix: se abren con un clic nativo centrado en la ventana y, si la
   cabecera fija lo intercepta, con `Enter`; sus opciones se activan por
   JavaScript. La sugerencia de marca se lee del texto del botón, no de un
   `input` oculto.
+- El color no se selecciona: Vinted lo deduce de las fotos. El diagnóstico
+  `--check-submit` se limita a leer el valor del desplegable de color para
+  registrarlo.
 - El formulario usa la categoría antes del primer punto (`Cortavientos.General` → `Cortavientos`).
 - Talla: `width_cm` es el ancho plano de la prenda (media vuelta) y
   `length_cm` se acepta por compatibilidad pero no influye. La tabla `pants`

@@ -49,8 +49,9 @@ Antes de dar por bueno un cambio:
      «marca» sin publicar.
    - Con `Data/` de prueba, `poetry run vinted publish --check-submit`: ver en
      los logs el estado de título, descripción, precio, categoría, marca, talla,
-     color, estado y del botón «Subir» antes del clic; confirmar que los
-     desplegables se abren con clic nativo y que no se publica ni se borra
+     color (deducido por Vinted), estado y del botón «Subir» antes del clic;
+     confirmar que los desplegables se abren con clic nativo, que el color no se
+     selecciona manualmente y que no se publica ni se borra
      ninguna carpeta. Si el botón está deshabilitado, el mensaje lo indica.
    - Comprobar que `--dry-run`, `--simulate-send`, `--check-submit` y
      `--publish` son exclusivos: combinar dos de ellos termina con código 1.

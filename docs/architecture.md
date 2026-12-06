@@ -227,7 +227,7 @@ Validados con volcados de HTML de CuentaA (`/tmp/opencode/vinted_*.html`, plan 0
 | Título / descripción / precio | `#title`, `#description`, `#price` |
 | Categoría | `[data-testid="catalog-select-dropdown-input"]` (botón) + `#catalog-search-input`, primera opción |
 | Marca | Se conserva la sugerencia de Vinted solo si coincide con el texto del botón; si no, `[data-testid="brand-select-dropdown-input"]` + `#brand-search-input`, primera opción. Sin marca en la caption se abre el desplegable y se recorren las opciones `[data-testid="brand-select-dropdown-content"] [role="radio"][id^="brand-"]` con scroll por JavaScript hasta encontrar `Vintage Dressing` (texto normalizado en minúsculas); el buscador no la ofrece |
-| Color | `[data-testid="color-select-dropdown-input"]` (botón); primera sugerencia o primer color de la lista |
+| Color | No se selecciona: Vinted lo deduce de las fotos. `[data-testid="color-select-dropdown-input"]` (botón) solo se lee para el diagnóstico `--check-submit` |
 | Estado | `[data-testid="category-condition-single-list-input"]` (botón) y `#condition-2` («Muy bueno») |
 | Talla | Botón `#size` con `data-testid^="category-size-single-grid"` (pantalones terminan en `-input`; tops y cortavientos en `_chips-input`) + contenido terminado en `-content`, opciones `[role="checkbox"]` o `[role="radio"]`; se lee `aria-label` antes que el texto y se verifica con el texto del botón o `aria-checked` tras elegir |
 | Envío | `[data-testid="1-package-size--cell"]` («Pequeño», `role="button"`); el radio `#package_type_selector_1` está oculto |
