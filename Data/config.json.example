@@ -4,6 +4,10 @@
         "default": "Y2K Super Baggy Jeans Parachute Pants Carpenter Premium Retro Made in USA Vintage 90s",
         "levis": "Super Baggy Classic Style Original Vintage Old Money 90s"
     },
+    "Pantalones de traje": {
+        "size": "pants",
+        "default": "Blazer Luxury Tailored Suit Trousers Baggy Wide Leg Minimalist Old Money Vintage 90s"
+    },
     "Sudaderas con capucha": {
         "size": "top",
         "default": "Hoodie Crewneck Sudadera Y2K Streetwear Premium Retro Style Vintage Limited Edition 80s"
@@ -20,9 +24,37 @@
         "size": "top",
         "default": "Y2K Old Money Crazy Track Jacket Cyber Retro Classic Multicolor Unique Edition 80s"
     },
+    "Cortavientos.Chandal": {
+        "size": "top",
+        "default": "Y2K Old Money Crazy TrackSuit Cyber Retro Classic Multicolor Unique Edition 80s"
+    },
+    "Polos": {
+        "size": "top",
+        "default": "Classic Y2K Shirt Premium Edition Classic AP Old Money Vintage 90s"
+    },
     "Chaquetas acolchadas": {
         "size": "top",
         "default": "Coat Puffer Bomber Parachute Y2K Premium Limited Edition Vintage 90s"
+    },
+    "Chaquetas bomber": {
+        "size": "top",
+        "default": "Leather Jacket Biker Aviator Bomber Oversized Distressed Grunge Y2K 80s"
+    },
+    "Blazer": {
+        "size": "top",
+        "default": "Track Jacket Blazer Buttoned Streetwear Oversized Vintage Core Y2K Old Money 90s"
+    },
+    "Camisas lisas": {
+        "size": "top",
+        "default": "Oxford Plain Shirt Oversized Button Down Old Money Retro Y2K 90s"
+    },
+    "Camisas cuadros": {
+        "size": "top",
+        "default": "Flannel Plaid Shirt Heavyweight Grunge Streetwear Old Money Y2K 90s"
+    },
+    "Camisas manga larga": {
+        "size": "top",
+        "default": "Long Sleeve Made In USA Vintage Old Money Premium Quality Y2K Ap"
     },
     "Chalecos": {
         "size": "top",
@@ -31,5 +63,9 @@
     "Cardigan": {
         "size": "top",
         "default": "Y2K Crazy Bomber Cardigan Parachute Retro Tactical Ninja Premium Vintage 90s"
+    },
+    "Cazadoras vaqueras": {
+        "size": "top",
+        "default": "Y2K Denim Bomber Jacket Quality Clothing Retro Old Money Classic AP Vintage Cropped 80s"
     }
 }
