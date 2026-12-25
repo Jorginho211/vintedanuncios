@@ -9,6 +9,7 @@ from .query import (
     UNSUPPORTED_IMAGE_SUFFIXES,
     ScanError,
     ScanListings,
+    account_directories,
     caption_and_image_from_images,
     form_category_from,
     subdirectories,
@@ -29,7 +30,7 @@ def handle(query: ScanListings) -> ScanResult:
     listings: list[Listing] = []
     errors: list[str] = []
 
-    for account_dir in subdirectories(query.data_dir):
+    for account_dir in account_directories(query.data_dir):
         for category_dir in subdirectories(account_dir):
             for folder in subdirectories(category_dir):
                 try:

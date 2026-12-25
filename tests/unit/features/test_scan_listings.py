@@ -160,3 +160,19 @@ def test_scan_recorta_talla_si_la_medida_esta_fuera_de_tabla(tmp_path: Path) -> 
     assert len(result.listings) == 1
     assert result.listings[0].size == "XXL"
     assert result.listings[0].description == "Descripción común, talla XXL"
+
+
+def test_scan_ignora_carpeta_recordings(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+    recordings = tmp_path / "Data" / "recordings"
+    recordings.mkdir()
+    (recordings / "recording.json").write_text("{}", encoding="utf-8")
+    nested = recordings / "extra"
+    nested.mkdir()
+    (nested / "25;45x70.JPG").write_bytes(b"foto")
+
+    result = _scan(tmp_path)
+
+    assert result.errors == ()
+    assert len(result.listings) == 1
+    assert result.listings[0].account == "Cuenta A"

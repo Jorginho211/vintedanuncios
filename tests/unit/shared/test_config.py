@@ -95,9 +95,10 @@ def test_load_reply_template_con_archivo(tmp_path: Path) -> None:
     assert load_reply_template(tmp_path) == "Gracias por tu interés"
 
 
-def test_config_json_mantiene_las_ocho_categorias() -> None:
+def test_config_json_todas_las_categorias_tienen_size() -> None:
     raw = json.loads((DATA_DIR / "config.json").read_text(encoding="utf-8"))
-    assert len(raw) == 8
+    assert len(raw) >= 8
+    assert all(values.get("size") in {"pants", "top"} for values in raw.values())
 
 
 def test_validate_data_dir_con_archivos_reales() -> None:

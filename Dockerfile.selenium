@@ -1,0 +1,26 @@
+FROM selenium/standalone-firefox:161.0-20261124
+
+USER root
+
+# Herramientas X11 para localizar la ventana y python-xlib para XRecord/XTest.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        procps \
+        x11-xkb-utils \
+        xdotool \
+        xinput \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN /home/seluser/venv/bin/pip install --no-cache-dir python-xlib
+
+COPY tools/x11_input.py /opt/vinted-input/x11_input.py
+COPY tools/replay_server.py /opt/vinted-input/replay_server.py
+COPY tools/vinted-record /usr/local/bin/vinted-record
+COPY tools/vinted-replay /usr/local/bin/vinted-replay
+COPY tools/replay-server.conf /etc/supervisor/conf.d/replay-server.conf
+RUN chmod 755 /opt/vinted-input/x11_input.py \
+        /opt/vinted-input/replay_server.py \
+        /usr/local/bin/vinted-record \
+        /usr/local/bin/vinted-replay
+
+USER 1200

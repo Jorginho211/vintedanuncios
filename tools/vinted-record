@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /home/seluser/venv/bin/python3 /opt/vinted-input/x11_input.py record "$@"

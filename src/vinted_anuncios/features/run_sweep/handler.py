@@ -18,14 +18,14 @@ from ..publish_listings.command import PublishListings
 from ..reply_favorites import handler as reply_handler
 from ..reply_favorites.command import ScanFavoriteNotifications
 from ..scan_listings import handler as scan_handler
-from ..scan_listings.query import ScanListings, subdirectories
+from ..scan_listings.query import ScanListings, account_directories
 from .runtime import SeleniumRuntime
 
 RuntimeFactory = Callable[..., Runtime]
 
 
 def _accounts(settings: Settings) -> tuple[str, ...]:
-    return tuple(item.name for item in subdirectories(settings.data_dir))
+    return tuple(item.name for item in account_directories(settings.data_dir))
 
 
 def _publish(

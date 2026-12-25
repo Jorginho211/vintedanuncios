@@ -9,6 +9,7 @@ from ...shared.models import Caption
 
 IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png"})
 UNSUPPORTED_IMAGE_SUFFIXES = frozenset({".heic", ".heif"})
+RECORDINGS_DIR_NAME = "recordings"
 
 
 class ScanError(ValueError):
@@ -34,6 +35,11 @@ def subdirectories(path: Path) -> list[Path]:
     )
 
 
+def account_directories(data_dir: Path) -> list[Path]:
+    """Carpetas de cuenta en Data, sin la grabación compartida de pruebas manuales."""
+    return [item for item in subdirectories(data_dir) if item.name != RECORDINGS_DIR_NAME]
+
+
 def caption_and_image_from_images(images: tuple[Path, ...]) -> tuple[Caption, Path]:
     """Devuelve la caption y la imagen que la contiene (la primera válida)."""
     last_error = "ninguna imagen en la carpeta"
@@ -47,7 +53,9 @@ def caption_and_image_from_images(images: tuple[Path, ...]) -> tuple[Caption, Pa
 
 __all__ = [
     "IMAGE_SUFFIXES",
+    "RECORDINGS_DIR_NAME",
     "UNSUPPORTED_IMAGE_SUFFIXES",
+    "account_directories",
     "ScanError",
     "form_category_from",
     "ScanListings",

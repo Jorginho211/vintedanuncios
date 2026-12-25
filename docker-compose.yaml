@@ -26,7 +26,10 @@ x-app: &app
 
 services:
   selenium:
-    image: selenium/standalone-firefox:161.0-20261124
+    build:
+      context: .
+      dockerfile: Dockerfile.selenium
+    image: vinted-anuncios-selenium:local
     container_name: selenium-firefox
     user: "1000:1000"
     shm_size: 1gb
@@ -42,12 +45,17 @@ services:
       - XDG_CACHE_HOME=/tmp/.cache
       - CONFIG_FILE=/tmp/config.toml
       - VNC_NO_PASSWORD=true
+      - SE_SCREEN_WIDTH=1280
+      - SE_SCREEN_HEIGHT=720
+      - REPLAY_SERVER_HOST=0.0.0.0
+      - REPLAY_SERVER_PORT=8765
+      - REPLAY_TOKEN=${REPLAY_TOKEN:-}
     ports:
       - "127.0.0.1:4444:4444"
       - "127.0.0.1:7900:7900"
     volumes:
       - ./sessions:/sessions:rw
-      - ./Data:/Data:ro
+      - ./Data:/Data:rw
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4444/status | grep -q 'ready.*true' || exit 1"]
       interval: 10s

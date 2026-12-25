@@ -308,6 +308,49 @@ def test_run_reply_recorre_las_cuentas_desde_data(tmp_path: Path) -> None:
     assert runtime.closed is True
 
 
+def test_run_reply_ignora_carpeta_recordings(tmp_path: Path) -> None:
+    data_dir = _prepare_accounts(tmp_path, "CuentaA")
+    recordings = data_dir / "recordings"
+    recordings.mkdir()
+    (recordings / "recording.json").write_text("{}", encoding="utf-8")
+    replier = RecordingReplier(FavoriteScanResult((), "no_more", ()))
+    runtime = FakeRuntime(
+        RecordingPublisher(PublishResult(ok=True, message="publicado")),
+        NoOpListingStore(),
+        replier,
+    )
+
+    run_reply(
+        _settings(tmp_path),
+        Mode.DRY_RUN,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+    )
+
+    assert runtime.replier_accounts == ["CuentaA"]
+    assert not (_settings(tmp_path).profiles_dir / "recordings").exists()
+
+
+def test_run_reply_solo_recordings_no_crea_runtime(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    recordings = tmp_path / "Data" / "recordings"
+    recordings.mkdir(parents=True)
+
+    def forbidden(*_args: object, **_kwargs: object) -> FakeRuntime:
+        raise AssertionError("No se debe crear el runtime sin cuentas")
+
+    with caplog.at_level(logging.WARNING):
+        run_reply(
+            _settings(tmp_path),
+            Mode.DRY_RUN,
+            logger=LOGGER,
+            runtime_factory=forbidden,
+        )
+
+    assert "No hay carpetas de cuenta" in caplog.text
+
+
 def test_run_reply_sin_cuentas_no_crea_runtime(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
