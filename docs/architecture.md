@@ -55,6 +55,7 @@ cli / scheduler -> run_reply -> reply_favorites.scan_favorites(template)
 | `features/run_sweep/` | Orquestación de publicación y reply; selección de adapters según `Mode` | Indirecto |
 | `scheduler.py` | Cron de publicación y job aleatorio de respuesta de favoritos | No |
 | `cli.py` | Composition root de Typer | No |
+| `tools/x11_input.py` | Grabación/reproducción manual de eventos X11 en el contenedor `selenium` (plan 035) | No (Xvfb del contenedor `selenium`) |
 
 ## Contrato de datos
 
@@ -181,9 +182,9 @@ vista.
   `docker-compose.yaml`).
 - **Rutas de fotos:** `DATA_DIR` es la ruta del host y `SELENIUM_DATA_DIR` la del
   contenedor. El publisher traduce cada foto a `/Data/<Cuenta>/...` antes de
-  `send_keys`. `docker-compose.yaml` monta `./Data:/Data:ro` en Selenium y
-  `./Data:/Data:rw` en la app (que borra carpetas de anuncio), y fija
-  `SE_NODE_SESSION_TIMEOUT=7200`.
+  `send_keys`. `docker-compose.yaml` monta `./Data:/Data:rw` en la app (que borra
+  carpetas de anuncio) y en Selenium (para la grabación compartida de la
+  herramienta manual del plan 035), y fija `SE_NODE_SESSION_TIMEOUT=7200`.
 - **Despliegue en contenedores (plan 024):** además de `selenium`, el compose
   define el servicio `vinted` con `ENTRYPOINT=vinted`. Arranca con
   `--publish --schedule` por decisión explícita del propietario y comparte
@@ -195,6 +196,32 @@ vista.
 - **Verificación manual de sesión:** `check-session` abre el home con el perfil
   indicado y deja que el propietario compruebe el login por VNC; no hay detección
   automática ni escritura en Vinted.
+- **Grabación y reproducción manual de entradas X11 (plan 035):** `tools/x11_input.py`
+  se instala en `Dockerfile.selenium` como `vinted-record` y `vinted-replay`, y
+  opera dentro del Xvfb del contenedor `selenium` (`:99.0`, 1280×720). Usa
+  `python-xlib`: XRecord captura movimientos, botones y teclas con timestamps del
+  servidor X en milisegundos (wrap de 32 bits resuelto al exportar); XTest
+  reproduce los eventos con interpolación de movimientos y reloj monotónico para
+  conservar los deltas, escalados por `--speed`. Un proceso hijo escribe JSONL
+  temporal y el comando guarda `Data/recordings/recording.json` (`version`,
+  `screen`, `events`) de forma atómica al pulsar Enter. Ambos comandos validan la
+  cuenta como `check_session`, abren Firefox con `--no-remote --profile
+  /sessions/<Cuenta> --kiosk`, esperan la geometría exacta `0,0 1280x720`, usan
+  `/sessions/.selenium.lock` y `Data/recordings/.input.lock`, y cierran Firefox
+  en `finally` incluso con SIGINT/SIGTERM. `account_directories()` en
+  `features/scan_listings/query.py` excluye `recordings` del escaneo y de las
+  cuentas de `run_sweep`. La grabación se crea manualmente.
+
+- **Paso previo de replay en publish real (plan 036):** `run_publish` (modos
+  reales, nunca dry-run ni reply) mantiene un único `selenium_lock` para todo el
+  barrido. Por cada cuenta con anuncios pendientes llama a
+  `RecordingPlayer.play_for_account()` antes de iterar sus anuncios. El cliente
+  pide a `http://selenium:8765/replay/<cuenta>` (agente `tools/replay_server.py`,
+  supervisado en `selenium`, síncrono, sin puerto al host). El agente reutiliza
+  `replay_recording(..., take_selenium_lock=False)` porque el lock ya lo tiene
+  `vinted`; conserva el lock propio de entrada X11. Si no existe
+  `recording.json` o el replay falla/timeout, se registra y se publica igualmente.
+  `REPLAY_TIMEOUT_SECONDS` (900 por defecto) cubre grabaciones largas.
 - Procesamiento **secuencial** de cuentas (una sola sesión activa por vez).
 - Pausas configurables por estabilidad, no para evadir controles.
 - Un error en un anuncio se registra y no aborta el barrido. En `reply`, un
@@ -214,7 +241,14 @@ vista.
   al disparo inicial y a cada reprogramación (plan 029).
 - **CLI por subcomando:** `publish` y `sweep` publican; `reply` ofrece 2 € menos
   y envía la plantilla a favoritos pendientes, pero solo escribe con
-  `--publish`. `--schedule` arranca los jobs programados.
+  `--publish`. `--schedule` arranca los jobs programados. `publish`, `reply` y
+  `sweep` aceptan `--account <Cuenta>`: `run_sweep` filtra el escaneo y las
+  cuentas del runtime, `run_reply` filtra la lista de cuentas, y si la carpeta
+  `Data/<Cuenta>` no existe se lanza `ConfigError` (plan 037).
+- **Atajos desde el host (`Makefile`, plan 037):** `make publish ACCOUNT=...` y
+  `make reply ACCOUNT=...` invocan `docker compose run --rm vinted ... --publish
+  --account ...`; `make record`/`replay`/`check-session` delegan en los comandos
+  existentes de los contenedores `selenium`/`vinted`.
 
 ## Selectores del formulario real
 

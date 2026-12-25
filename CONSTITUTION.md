@@ -8,14 +8,14 @@ No es un servicio multiusuario, no expone API y no se ejecuta en la nube.
 
 ## 2. Principios rectores
 
-1. **Simulación por defecto.** Ninguna acción escribe en Vinted salvo que se pase explícitamente `--publish`. Los modos `--dry-run`, `--simulate-send`, `--check-submit` y `--publish` son mutuamente exclusivos; `--simulate-send` recorre el formulario real sin pulsar «Subir» y `--check-submit` solo diagnostica el estado del formulario antes de pulsarlo. En `reply`, solo `--publish` pulsa la oferta y envía el mensaje: los demás modos solo inspeccionan y registran lo que harían. El diagnóstico no borra carpetas; `--simulate-send` sí las borra al terminar un barrido de publicación.
+1. **Simulación por defecto.** Ninguna acción escribe en Vinted salvo que se pase explícitamente `--publish`. Los modos `--dry-run`, `--simulate-send`, `--check-submit` y `--publish` son mutuamente exclusivos; `--simulate-send` recorre el formulario real sin pulsar «Subir» y `--check-submit` solo diagnostica el estado del formulario antes de pulsarlo. En `reply`, solo `--publish` pulsa la oferta y envía el mensaje: los demás modos solo inspeccionan y registran lo que harían. El diagnóstico no borra carpetas; `--simulate-send` sí las borra al terminar un barrido de publicación. Antes de publicar en modos reales, si existe `Data/recordings/recording.json`, se reproduce una vez por cuenta con anuncios (plan 036); si falta o falla, se continúa.
 2. **El sistema de archivos es la fuente de verdad.** Una carpeta de anuncio existe = anuncio pendiente. Se borra tras la publicación confirmada o al terminar `--simulate-send`, siempre con guarda de ruta: solo `Data/<Cuenta>/<Categoría>/<Anuncio>/`.
 3. **Separación de capas.** `shared/` contiene datos y contratos; los handlers de
    `features/` contienen los casos de uso; Selenium y el filesystem viven aislados
    en `adapters/`. Los puertos de `shared/ports.py` definen la frontera.
 4. **Sin estado local para las respuestas.** Vinted determina qué conversación fue respondida (marcador `offer-current-price-label` o mensajes existentes en la conversación); solo se escriben logs de auditoría (sin datos personales).
 5. **Seguridad por defecto.** Perfiles de navegador fuera de Git, Selenium escuchando solo en `127.0.0.1`, escaneo de secretos, logs sin mensajes de compradores.
-6. **Sin evasión de controles de la plataforma.** El riesgo de las condiciones de servicio de Vinted fue revisado y aceptado por el propietario. No se implementan mecanismos anti-CAPTCHA ni de ocultación de automatización. Las pausas configurables de `ActionPacer` existen solo para dar tiempo al DOM y evitar carreras, no para simular comportamiento humano.
+6. **Sin evasión de controles de la plataforma.** El riesgo de las condiciones de servicio de Vinted fue revisado y aceptado por el propietario. No se implementan mecanismos anti-CAPTCHA ni de ocultación de automatización. Como ayuda operativa autorizada explícitamente por el propietario (plan 036), antes de publicar en modos reales puede reproducirse por cuenta una grabación X11 manual previa (`Data/recordings/recording.json`) si existe; si falta o falla, se omite y continúa la publicación. No resuelve CAPTCHAs automáticamente ni añade evasión distinta. Las pausas configurables de `ActionPacer` existen solo para dar tiempo al DOM y evitar carreras, no para simular comportamiento humano.
 7. **Toda decisión importante se consulta.** Cada funcionalidad nueva se registra en `plans/` antes de implementarse.
 
 ## 3. Stack tecnológico
@@ -34,7 +34,11 @@ No es un servicio multiusuario, no expone API y no se ejecuta en la nube.
 El servicio `vinted` del compose arranca con `--publish --schedule` por decisión
 explícita del propietario. No cambia el principio de simulación por defecto: el
 que invoca la CLI en el host o con `docker compose run` sigue necesitando pasar
-`--publish` para escribir en Vinted.
+`--publish` para escribir en Vinted. `publish`, `reply` y `sweep` admiten
+`--account <Cuenta>` para limitar el barrido a una carpeta de `Data/`; el
+scheduler sigue recorriendo todas las cuentas. Un `Makefile` expone los comandos
+más habituales (`publish`, `reply`, `record`, `replay`, `check-session`) desde el
+host, con `--publish` fijo en `publish`/`reply` (plan 037).
 
 ## 4. Contrato de datos
 

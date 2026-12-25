@@ -83,7 +83,7 @@ Se comparte el contenido con el host:
 
 | Host | Contenedor | Uso |
 |---|---|---|
-| `./Data` | `/Data` | lectura/escritura en la app, solo lectura en Selenium |
+| `./Data` | `/Data` | lectura/escritura en la app y en Selenium (grabaciones manuales) |
 | `./sessions` | `/sessions` | perfiles de Firefox, lectura/escritura en ambos |
 | `./logs` | `/app/logs` | `vinted.log` de la app |
 
@@ -167,6 +167,20 @@ poetry run vinted sweep --simulate-send
 
 # Responde favoritos de verdad (único modo que escribe en Vinted)
 poetry run vinted reply --publish
+
+# Limitar a una cuenta concreta (carpeta dentro de Data/)
+poetry run vinted publish --publish --account CuentaA
+poetry run vinted reply --publish --account CuentaA
+```
+
+También hay un `Makefile` para lanzar los comandos habituales desde el host:
+
+```bash
+make publish ACCOUNT=CuentaA   # publica esa cuenta (--publish)
+make reply ACCOUNT=CuentaA     # responde favoritos de esa cuenta (--publish)
+make record ACCOUNT=CuentaA    # graba en el contenedor selenium
+make replay ACCOUNT=CuentaA SPEED=1.0
+make check-session ACCOUNT=CuentaA
 ```
 
 `vinted`, `publish` y `sweep` publican sin revisar favoritos. `vinted reply`
@@ -208,6 +222,50 @@ avisa si ya existe sin permiso de escritura para otros usuarios. El grid mantien
 horas (`SE_NODE_SESSION_TIMEOUT=7200`) para dar tiempo a iniciar sesión. Tras
 cambiar `docker-compose.yaml`, ejecuta `docker compose up -d` para recrear el
 contenedor.
+
+## Grabar y reproducir entradas X11 (diagnóstico manual)
+
+Herramienta manual para probar el captcha con slider usando movimientos y clics
+reales del sistema operativo (ratón, clics izquierdo/derecho, arrastres, teclado y
+scroll), sin pasar por Selenium `ActionChains` ni JavaScript. No está integrada
+con `publish`, `reply` ni el scheduler, y no añade evasión anti-CAPTCHA al flujo
+automático (plan 035).
+
+El servicio `selenium` se construye desde `Dockerfile.selenium` (imagen local
+`vinted-anuncios-selenium:local`), con Xvfb fijo a **1280×720** (`SE_SCREEN_WIDTH`,
+`SE_SCREEN_HEIGHT`), `python-xlib` y los comandos `vinted-record` y
+`vinted-replay`. Recrea el contenedor tras cambiar la imagen o el compose:
+
+```bash
+docker compose build selenium
+docker compose up -d --force-recreate selenium
+
+# Grabar: abre Firefox con el perfil indicado a pantalla completa; resuelve el
+# captcha por VNC (http://127.0.0.1:7900) y pulsa Enter en la terminal para parar.
+docker compose exec -it selenium vinted-record CuentaA
+
+# Reproducir con los deltas originales (o --speed 2.0 para ir al doble de rápido).
+docker compose exec -it selenium vinted-replay CuentaA --speed 1.0
+```
+
+Ambos comandos reciben el nombre de la carpeta de perfil en `sessions/` (p. ej.
+`CuentaA`), lanzan `firefox --no-remote --profile /sessions/<Cuenta> --kiosk
+https://www.vinted.es`, comprueban la geometría `0,0 1280x720` y cierran Firefox
+al terminar. Comparten el lock `/sessions/.selenium.lock` con el scheduler y un
+lock propio en `Data/recordings/`. La grabación se guarda siempre en el mismo
+fichero `Data/recordings/recording.json` para todas las cuentas; `recordings` está
+excluido del escaneo de anuncios y de las listas de cuentas, y ya queda ignorado
+por Git (`Data/*`). Antes de reproducir se verifica que la resolución del display
+coincide con la de la grabación.
+
+En `publish`/`sweep` con modos reales (`--publish`, `--simulate-send`,
+`--check-submit`), si existe esa grabación, `vinted` la reproduce
+automáticamente **una vez por cuenta con anuncios pendientes** antes de empezar a
+publicar esa cuenta (plan 036). No se ejecuta en `--dry-run` ni en `reply`. Si la
+grabación no existe o el replay falla, se registra en el log y la publicación
+continúa. La petición es interna a la red de Compose (`REPLAY_URL`,
+`http://selenium:8765` por defecto), síncrona y con timeout largo
+(`REPLAY_TIMEOUT_SECONDS`, 900 s por defecto).
 
 ## Variables de entorno
 
