@@ -28,6 +28,9 @@ class Settings:
     pause_between_listings: float
     pause_between_accounts: float
     log_dir: Path
+    replay_url: str
+    replay_token: str
+    replay_timeout_seconds: float
 
 
 def _number(env: Mapping[str, str], name: str, default: float, *, positive: bool) -> float:
@@ -79,4 +82,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         pause_between_listings=_number(env, "PAUSE_BETWEEN_LISTINGS", 0.0, positive=False),
         pause_between_accounts=_number(env, "PAUSE_BETWEEN_ACCOUNTS", 0.0, positive=False),
         log_dir=Path("logs"),
+        replay_url=env.get("REPLAY_URL", "http://selenium:8765").rstrip("/"),
+        replay_token=env.get("REPLAY_TOKEN", ""),
+        replay_timeout_seconds=_number(env, "REPLAY_TIMEOUT_SECONDS", 900.0, positive=True),
     )

@@ -17,6 +17,7 @@ def handle(
     release: Callable[[str], None],
     logger: logging.Logger,
     pause_seconds: float,
+    before_account: Callable[[str], None] | None = None,
 ) -> tuple[PublishResult, ...]:
     """Publica agrupando por cuenta y libera su sesión al terminar la cuenta."""
     results: list[PublishResult] = []
@@ -26,6 +27,15 @@ def handle(
 
     for account, listings in by_account.items():
         try:
+            if before_account is not None:
+                try:
+                    before_account(account)
+                except Exception:
+                    logger.warning(
+                        "Falló el paso previo antes de publicar %s; se continúa con la publicación",
+                        account,
+                        exc_info=True,
+                    )
             for listing in listings:
                 logger.info(
                     "[%s/%s] %s", listing.account, listing.config_category, listing.folder.name

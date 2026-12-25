@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
+from ...adapters.recording_player import RecordingPlayer
 from ...shared.config import (
     load_config,
     load_reply_template,
@@ -22,6 +23,7 @@ from ..scan_listings.query import ScanListings, account_directories
 from .runtime import SeleniumRuntime
 
 RuntimeFactory = Callable[..., Runtime]
+BeforeAccount = Callable[[str], None]
 
 
 def _accounts(settings: Settings) -> tuple[str, ...]:
@@ -29,7 +31,12 @@ def _accounts(settings: Settings) -> tuple[str, ...]:
 
 
 def _publish(
-    runtime: Runtime, result: ScanResult, settings: Settings, logger: logging.Logger
+    runtime: Runtime,
+    result: ScanResult,
+    settings: Settings,
+    logger: logging.Logger,
+    *,
+    before_account: BeforeAccount | None = None,
 ) -> None:
     publish_handler.handle(
         PublishListings(listings=result.listings),
@@ -38,6 +45,7 @@ def _publish(
         release=runtime.release,
         logger=logger,
         pause_seconds=settings.pause_between_listings,
+        before_account=before_account,
     )
 
 
@@ -69,6 +77,7 @@ def run_publish(
     *,
     logger: logging.Logger,
     runtime_factory: RuntimeFactory = SeleniumRuntime,
+    before_account: BeforeAccount | None = None,
 ) -> None:
     """Escanea ``Data`` y publica anuncios; no revisa favoritos."""
     validate_data_dir(settings.data_dir)
@@ -86,10 +95,15 @@ def run_publish(
             runtime.close()
         return
 
+    replay = before_account
+    if replay is None:
+        replay = RecordingPlayer(settings, logger).play_for_account
+
+    # Lock único para todo el barrido real (replay + publicación), como antes.
     with selenium_lock(settings, logger):
         runtime = runtime_factory(settings, mode, accounts, logger)
         try:
-            _publish(runtime, result, settings, logger)
+            _publish(runtime, result, settings, logger, before_account=replay)
         finally:
             runtime.close()
 
@@ -134,6 +148,13 @@ def run_sweep(
     *,
     logger: logging.Logger,
     runtime_factory: RuntimeFactory = SeleniumRuntime,
+    before_account: BeforeAccount | None = None,
 ) -> None:
     """Alias de ``run_publish``: escanea ``Data`` y publica; no revisa favoritos."""
-    run_publish(settings, mode, logger=logger, runtime_factory=runtime_factory)
+    run_publish(
+        settings,
+        mode,
+        logger=logger,
+        runtime_factory=runtime_factory,
+        before_account=before_account,
+    )

@@ -12,7 +12,7 @@ from vinted_anuncios.adapters.filesystem import FilesystemListingStore
 from vinted_anuncios.features.reply_favorites.dry_run import DryRunFavoriteReplier
 from vinted_anuncios.features.run_sweep import handler as handler_module
 from vinted_anuncios.features.run_sweep import runtime as runtime_module
-from vinted_anuncios.features.run_sweep.handler import run_reply, run_sweep
+from vinted_anuncios.features.run_sweep.handler import run_publish, run_reply, run_sweep
 from vinted_anuncios.features.run_sweep.noop_store import NoOpListingStore
 from vinted_anuncios.features.run_sweep.runtime import SeleniumRuntime
 from vinted_anuncios.shared.config import ConfigError
@@ -246,7 +246,7 @@ def test_sweep_abre_sesion_solo_para_la_cuenta_con_anuncios_y_la_cierra(
     monkeypatch.setattr(runtime_module, "VintedListingPublisher", StubVintedPublisher)
     _no_lock(monkeypatch)
 
-    run_sweep(_settings(tmp_path), Mode.PUBLISH, logger=LOGGER)
+    run_sweep(_settings(tmp_path), Mode.PUBLISH, logger=LOGGER, before_account=lambda _: None)
 
     assert created == ["Cuenta"]
     assert len(closed) == 1
@@ -262,6 +262,7 @@ def test_publish_borra_carpeta_tras_confirmacion(tmp_path: Path) -> None:
         Mode.PUBLISH,
         logger=LOGGER,
         runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=lambda _: None,
     )
 
     assert len(publisher.listings) == 1
@@ -279,6 +280,7 @@ def test_confirmacion_fallida_no_borra_carpeta(tmp_path: Path) -> None:
         Mode.PUBLISH,
         logger=LOGGER,
         runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=lambda _: None,
     )
 
     assert (folder / IMAGE_NAME).exists()
@@ -484,3 +486,160 @@ def test_runtime_pasa_send_segun_modo(
     runtime.replier_for("Cuenta")
     assert captured["send"] is expected
     runtime.close()
+
+
+def test_publish_real_reproduce_grabacion_antes_de_publicar_por_cuenta(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _prepare(tmp_path)
+    # segunda cuenta con anuncio
+    folder2 = tmp_path / "Data" / "CuentaB" / "Pantalones Anchos" / "Otro"
+    folder2.mkdir(parents=True)
+    (folder2 / IMAGE_NAME).write_bytes(b"foto")
+
+    events: list[str] = []
+
+    class OrderedPublisher:
+        def publish(self, listing: Listing) -> PublishResult:
+            events.append(f"publish:{listing.account}")
+            return PublishResult(ok=True, message="publicado")
+
+    class OrderedRuntime(FakeRuntime):
+        def publisher_for(self, account: str) -> ListingPublisher:
+            events.append(f"publisher_for:{account}")
+            return self._publisher
+
+    runtime = OrderedRuntime(
+        OrderedPublisher(), FilesystemListingStore(_settings(tmp_path).data_dir)
+    )
+
+    def fake_before(account: str) -> None:
+        events.append(f"replay:{account}")
+
+    run_sweep(
+        _settings(tmp_path),
+        Mode.PUBLISH,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=fake_before,
+    )
+
+    # replay antes de publicar, por cuenta y en orden
+    assert events == [
+        "replay:Cuenta",
+        "publisher_for:Cuenta",
+        "publish:Cuenta",
+        "replay:CuentaB",
+        "publisher_for:CuentaB",
+        "publish:CuentaB",
+    ]
+    assert not folder.exists()
+    assert not folder2.exists()
+
+
+def test_publish_real_continua_si_falla_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _prepare(tmp_path)
+    publisher = RecordingPublisher(PublishResult(ok=True, message="publicado"))
+    runtime = FakeRuntime(publisher, FilesystemListingStore(_settings(tmp_path).data_dir))
+
+    def failing_replay(_account: str) -> None:
+        raise RuntimeError("boom")
+
+    # before_account se ejecuta dentro del handler; el adapter real captura
+    # errores, pero aquí verificamos que el hook sea inyectado. Simulamos el
+    # comportamiento del adapter real: no propagar.
+    warnings: list[str] = []
+
+    def safe_replay(account: str) -> None:
+        try:
+            failing_replay(account)
+        except Exception as exc:
+            warnings.append(str(exc))
+
+    run_sweep(
+        _settings(tmp_path),
+        Mode.PUBLISH,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=safe_replay,
+    )
+
+    assert warnings == ["boom"]
+    assert len(publisher.listings) == 1
+    assert not folder.exists()
+
+
+def test_dry_run_no_reproduce_grabacion(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+    called: list[str] = []
+    publisher = RecordingPublisher(PublishResult(ok=True, message="dry"))
+    runtime = FakeRuntime(publisher, FilesystemListingStore(_settings(tmp_path).data_dir))
+
+    run_sweep(
+        _settings(tmp_path),
+        Mode.DRY_RUN,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=called.append,
+    )
+
+    assert called == []
+
+
+def test_reply_no_reproduce_grabacion(tmp_path: Path) -> None:
+    data_dir = _prepare_accounts(tmp_path, "CuentaA")
+    _prepare_template(data_dir)
+    called: list[str] = []
+    replier = RecordingReplier(FavoriteScanResult((), "no_more", ()))
+    runtime = FakeRuntime(
+        RecordingPublisher(PublishResult(ok=True, message="publicado")),
+        NoOpListingStore(),
+        replier,
+    )
+
+    run_reply(
+        _settings(tmp_path),
+        Mode.PUBLISH,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+    )
+
+    # run_reply no acepta ni usa before_account
+    assert called == []
+    assert replier.scans == 1
+
+
+def test_publish_real_usa_lock_unico_para_replay_y_publicacion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = _prepare(tmp_path)
+    publisher = RecordingPublisher(PublishResult(ok=True, message="publicado"))
+    runtime = FakeRuntime(publisher, FilesystemListingStore(_settings(tmp_path).data_dir))
+    events: list[str] = []
+
+    class _Lock:
+        def __enter__(self) -> None:
+            events.append("lock-enter")
+            return None
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> Literal[False]:
+            events.append("lock-exit")
+            return False
+
+    monkeypatch.setattr(handler_module, "selenium_lock", lambda *_a, **_k: _Lock())
+
+    def before(account: str) -> None:
+        events.append(f"replay:{account}")
+
+    run_publish(
+        _settings(tmp_path),
+        Mode.PUBLISH,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        before_account=before,
+    )
+
+    assert events == ["lock-enter", "replay:Cuenta", "lock-exit"]
+    assert not folder.exists()

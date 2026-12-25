@@ -21,6 +21,9 @@ def test_load_settings_usa_los_defaults() -> None:
     assert settings.pause_between_listings == 0.0
     assert settings.pause_between_accounts == 0.0
     assert settings.log_dir == Path("logs")
+    assert settings.replay_url == "http://selenium:8765"
+    assert settings.replay_token == ""
+    assert settings.replay_timeout_seconds == 900.0
 
 
 def test_load_settings_lee_los_nombres_ingleses() -> None:
@@ -37,6 +40,9 @@ def test_load_settings_lee_los_nombres_ingleses() -> None:
             "PAUSE_BETWEEN_LISTINGS": "2",
             "PAUSE_BETWEEN_ACCOUNTS": "5",
             "TIMEZONE": "UTC",
+            "REPLAY_URL": "http://selenium:9999/",
+            "REPLAY_TOKEN": "tok",
+            "REPLAY_TIMEOUT_SECONDS": "120",
         }
     )
     assert settings.data_dir == Path("/tmp/datos")
@@ -50,6 +56,9 @@ def test_load_settings_lee_los_nombres_ingleses() -> None:
     assert settings.pause_between_listings == 2.0
     assert settings.pause_between_accounts == 5.0
     assert str(settings.timezone) == "UTC"
+    assert settings.replay_url == "http://selenium:9999"
+    assert settings.replay_token == "tok"
+    assert settings.replay_timeout_seconds == 120.0
 
 
 def test_load_settings_ignora_tz() -> None:
@@ -69,6 +78,8 @@ def test_load_settings_ignora_tz() -> None:
         {"PAUSE_BETWEEN_ACCOUNTS": "lento"},
         {"TIMEZONE": "Zona/Que/No/Existe"},
         {"SELENIUM_URL": "ftp://127.0.0.1:4444"},
+        {"REPLAY_TIMEOUT_SECONDS": "0"},
+        {"REPLAY_TIMEOUT_SECONDS": "abc"},
     ],
 )
 def test_load_settings_rechaza_valores_invalidos(environ: dict[str, str]) -> None:
