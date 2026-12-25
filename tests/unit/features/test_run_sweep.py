@@ -643,3 +643,70 @@ def test_publish_real_usa_lock_unico_para_replay_y_publicacion(
 
     assert events == ["lock-enter", "replay:Cuenta", "lock-exit"]
     assert not folder.exists()
+
+
+def test_publish_filtra_por_account(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+    other = tmp_path / "Data" / "Otra" / "Pantalones Anchos" / "Anuncio"
+    other.mkdir(parents=True)
+    (other / IMAGE_NAME).write_bytes(b"foto")
+    publisher = RecordingPublisher(PublishResult(ok=True, message="publicado"))
+    runtime = FakeRuntime(publisher, FilesystemListingStore(_settings(tmp_path).data_dir))
+
+    run_publish(
+        _settings(tmp_path),
+        Mode.DRY_RUN,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        account="Cuenta",
+    )
+
+    assert [listing.account for listing in publisher.listings] == ["Cuenta"]
+
+
+def test_publish_cuenta_inexistente_falla(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+
+    with pytest.raises(ConfigError, match="No existe la cuenta"):
+        run_publish(
+            _settings(tmp_path),
+            Mode.DRY_RUN,
+            logger=LOGGER,
+            runtime_factory=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("no runtime")),
+            account="NoExiste",
+        )
+
+
+def test_reply_filtra_por_account(tmp_path: Path) -> None:
+    data_dir = _prepare_accounts(tmp_path, "CuentaA", "CuentaB")
+    template = _prepare_template(data_dir)
+    replier = RecordingReplier(FavoriteScanResult((), "no_more", ()))
+    runtime = FakeRuntime(
+        RecordingPublisher(PublishResult(ok=True, message="publicado")),
+        NoOpListingStore(),
+        replier,
+    )
+
+    run_reply(
+        _settings(tmp_path),
+        Mode.PUBLISH,
+        logger=LOGGER,
+        runtime_factory=lambda *_args, **_kwargs: runtime,
+        account="CuentaB",
+    )
+
+    assert runtime.replier_accounts == ["CuentaB"]
+    assert replier.templates == [template]
+
+
+def test_reply_cuenta_inexistente_falla(tmp_path: Path) -> None:
+    _prepare_accounts(tmp_path, "CuentaA")
+
+    with pytest.raises(ConfigError, match="No existe la cuenta"):
+        run_reply(
+            _settings(tmp_path),
+            Mode.DRY_RUN,
+            logger=LOGGER,
+            runtime_factory=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("no runtime")),
+            account="NoExiste",
+        )

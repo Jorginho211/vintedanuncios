@@ -31,6 +31,8 @@ def handle(query: ScanListings) -> ScanResult:
     errors: list[str] = []
 
     for account_dir in account_directories(query.data_dir):
+        if query.account is not None and account_dir.name != query.account:
+            continue
         for category_dir in subdirectories(account_dir):
             for folder in subdirectories(category_dir):
                 try:

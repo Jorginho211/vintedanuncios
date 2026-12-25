@@ -42,6 +42,13 @@ ScheduleOption = Annotated[
         help="Queda vivo y ejecuta los jobs programados de publicación y favoritos",
     ),
 ]
+AccountOption = Annotated[
+    str | None,
+    typer.Option(
+        "--account",
+        help="Nombre de la carpeta de cuenta en Data/; si se omite procesa todas",
+    ),
+]
 
 
 def _resolve_mode(*, publish: bool, dry_run: bool, simulate_send: bool, check_submit: bool) -> Mode:
@@ -77,6 +84,7 @@ def _execute(
     simulate_send: bool,
     check_submit: bool,
     schedule: bool,
+    account: str | None = None,
 ) -> None:
     try:
         mode = _resolve_mode(
@@ -90,7 +98,7 @@ def _execute(
         if schedule:
             start(settings, mode, logger=logger)
         else:
-            action(settings, mode, logger=logger)
+            action(settings, mode, logger=logger, account=account)
     except (ConfigError, SettingsError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
@@ -124,6 +132,7 @@ def publish_command(
     dry_run: DryRunOption = False,
     simulate_send: SimulateSendOption = False,
     check_submit: CheckSubmitOption = False,
+    account: AccountOption = None,
 ) -> None:
     """Escanea Data y publica anuncios; no responde favoritos."""
     _execute(
@@ -133,6 +142,7 @@ def publish_command(
         simulate_send=simulate_send,
         check_submit=check_submit,
         schedule=False,
+        account=account,
     )
 
 
@@ -142,6 +152,7 @@ def reply_command(
     dry_run: DryRunOption = False,
     simulate_send: SimulateSendOption = False,
     check_submit: CheckSubmitOption = False,
+    account: AccountOption = None,
 ) -> None:
     """Responde favoritos pendientes; solo escribe en Vinted con --publish."""
     _execute(
@@ -151,6 +162,7 @@ def reply_command(
         simulate_send=simulate_send,
         check_submit=check_submit,
         schedule=False,
+        account=account,
     )
 
 
@@ -161,6 +173,7 @@ def sweep_command(
     simulate_send: SimulateSendOption = False,
     check_submit: CheckSubmitOption = False,
     schedule: ScheduleOption = False,
+    account: AccountOption = None,
 ) -> None:
     """Publica anuncios pendientes, igual que `vinted` sin subcomando."""
     _execute(
@@ -170,6 +183,7 @@ def sweep_command(
         simulate_send=simulate_send,
         check_submit=check_submit,
         schedule=schedule,
+        account=account,
     )
 
 

@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from ...adapters.recording_player import RecordingPlayer
 from ...shared.config import (
+    ConfigError,
     load_config,
     load_reply_template,
     validate_data_dir,
@@ -28,6 +29,15 @@ BeforeAccount = Callable[[str], None]
 
 def _accounts(settings: Settings) -> tuple[str, ...]:
     return tuple(item.name for item in account_directories(settings.data_dir))
+
+
+def _selected_accounts(settings: Settings, account: str | None) -> tuple[str, ...]:
+    accounts = _accounts(settings)
+    if account is None:
+        return accounts
+    if account not in accounts:
+        raise ConfigError(f"No existe la cuenta {account!r} en {settings.data_dir}")
+    return (account,)
 
 
 def _publish(
@@ -78,15 +88,18 @@ def run_publish(
     logger: logging.Logger,
     runtime_factory: RuntimeFactory = SeleniumRuntime,
     before_account: BeforeAccount | None = None,
+    account: str | None = None,
 ) -> None:
     """Escanea ``Data`` y publica anuncios; no revisa favoritos."""
     validate_data_dir(settings.data_dir)
     config = load_config(settings.data_dir)
-    result = scan_handler.handle(ScanListings(data_dir=settings.data_dir, config=config))
+    result = scan_handler.handle(
+        ScanListings(data_dir=settings.data_dir, config=config, account=account)
+    )
     for error in result.errors:
         logger.error("Error de escaneo: %s", error)
 
-    accounts = _accounts(settings)
+    accounts = _selected_accounts(settings, account)
     if mode is Mode.DRY_RUN:
         runtime = runtime_factory(settings, mode, accounts, logger)
         try:
@@ -114,10 +127,11 @@ def run_reply(
     *,
     logger: logging.Logger,
     runtime_factory: RuntimeFactory = SeleniumRuntime,
+    account: str | None = None,
 ) -> None:
     """Responde favoritos pendientes en cada cuenta; no publica anuncios."""
     validate_reply_data_dir(settings.data_dir)
-    accounts = _accounts(settings)
+    accounts = _selected_accounts(settings, account)
     if not accounts:
         logger.warning(
             "No hay carpetas de cuenta en %s; no se responden favoritos", settings.data_dir
@@ -149,6 +163,7 @@ def run_sweep(
     logger: logging.Logger,
     runtime_factory: RuntimeFactory = SeleniumRuntime,
     before_account: BeforeAccount | None = None,
+    account: str | None = None,
 ) -> None:
     """Alias de ``run_publish``: escanea ``Data`` y publica; no revisa favoritos."""
     run_publish(
@@ -157,4 +172,5 @@ def run_sweep(
         logger=logger,
         runtime_factory=runtime_factory,
         before_account=before_account,
+        account=account,
     )

@@ -176,3 +176,28 @@ def test_scan_ignora_carpeta_recordings(tmp_path: Path) -> None:
     assert result.errors == ()
     assert len(result.listings) == 1
     assert result.listings[0].account == "Cuenta A"
+
+
+def test_scan_filtra_por_account(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+    data_dir = tmp_path / "Data"
+    other = data_dir / "Otra" / "Cortavientos.General" / "Anuncio 2"
+    other.mkdir(parents=True)
+    (other / "25;45x70.JPG").write_bytes(b"foto")
+
+    result = handle(ScanListings(data_dir=data_dir, config=load_config(data_dir), account="Otra"))
+
+    assert result.errors == ()
+    assert [listing.account for listing in result.listings] == ["Otra"]
+
+
+def test_scan_account_inexistente_no_devuelve_listings(tmp_path: Path) -> None:
+    _prepare(tmp_path)
+    data_dir = tmp_path / "Data"
+
+    result = handle(
+        ScanListings(data_dir=data_dir, config=load_config(data_dir), account="NoExiste")
+    )
+
+    assert result.errors == ()
+    assert result.listings == ()

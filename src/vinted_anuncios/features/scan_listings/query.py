@@ -27,6 +27,7 @@ class ScanListings:
 
     data_dir: Path
     config: Config
+    account: str | None = None
 
 
 def subdirectories(path: Path) -> list[Path]:
