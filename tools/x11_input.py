@@ -10,6 +10,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -118,8 +119,11 @@ def _wait_for_fullscreen_window(proc: subprocess.Popen[bytes]) -> None:
 
 def _terminate_process_group(proc: subprocess.Popen[bytes]) -> None:
     # No interrumpir el cierre si llega una segunda señal durante la limpieza.
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    # `signal.signal` solo funciona en el hilo principal; el agente HTTP de
+    # replay invoca esta función desde un hilo de ThreadingHTTPServer.
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     if proc.poll() is not None:
         return
     try:
